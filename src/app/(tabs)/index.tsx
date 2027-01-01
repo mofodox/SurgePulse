@@ -1,0 +1,361 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { HotspotCard } from '../../components/HotspotCard';
+import { HotspotMap } from '../../components/HotspotMap';
+import { COLORS, LEVEL_META } from '../../constants/theme';
+import { useCrowd } from '../../context/CrowdContext';
+
+export default function RadarMapScreen() {
+  const {
+    hotspots,
+    taxis,
+    userLocation,
+    locationSource,
+    selectedHotspotId,
+    setSelectedHotspotId,
+    apiStatus,
+    settings,
+    isRefreshing,
+    refreshData,
+  } = useCrowd();
+
+  const [showTaxis, setShowTaxis] = useState(true);
+
+  const selectedHotspot = useMemo(
+    () => hotspots.find((h) => h.id === selectedHotspotId) ?? hotspots[0],
+    [hotspots, selectedHotspotId]
+  );
+
+  const surgeCount = useMemo(
+    () => hotspots.filter((h) => h.level === 'surge').length,
+    [hotspots]
+  );
+  const rainCount = useMemo(
+    () => hotspots.filter((h) => h.isRainy).length,
+    [hotspots]
+  );
+
+  const isAnyLive = apiStatus.taxiApi === 'live' || apiStatus.weatherApi === 'live';
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      {/* Top Cockpit Header */}
+      <View style={styles.header}>
+        <View style={styles.brandCol}>
+          <View style={styles.titleRow}>
+            <Text style={styles.appTitle}>
+              Surge<Text style={styles.appTitleAccent}>Pulse</Text>
+            </Text>
+            <View
+              style={[
+                styles.liveBadge,
+                {
+                  backgroundColor: isAnyLive
+                    ? 'rgba(16, 185, 129, 0.16)'
+                    : 'rgba(250, 204, 21, 0.16)',
+                  borderColor: isAnyLive ? COLORS.primary : COLORS.moderate,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.liveDot,
+                  { backgroundColor: isAnyLive ? COLORS.primary : COLORS.moderate },
+                ]}
+              />
+              <Text
+                style={[
+                  styles.liveText,
+                  { color: isAnyLive ? COLORS.primary : COLORS.moderate },
+                ]}
+              >
+                {isAnyLive ? 'LIVE SG' : 'DEMO'}
+              </Text>
+            </View>
+          </View>
+          <Text style={styles.subText}>
+            {surgeCount} surge zones • {rainCount} rainy spots •{' '}
+            {locationSource === 'gps' ? 'Live GPS' : 'SG Center'}
+          </Text>
+        </View>
+
+        <View style={styles.headerActions}>
+          <Pressable
+            onPress={() => setShowTaxis((v) => !v)}
+            style={[
+              styles.iconBtn,
+              showTaxis && {
+                borderColor: COLORS.moderate,
+                backgroundColor: COLORS.moderateSoft,
+              },
+            ]}
+            accessibilityLabel="Toggle nearby taxis"
+          >
+            <Ionicons
+              name="car-sport-outline"
+              size={18}
+              color={showTaxis ? COLORS.moderate : COLORS.textSecondary}
+            />
+          </Pressable>
+
+          <Pressable
+            onPress={refreshData}
+            style={styles.iconBtn}
+            accessibilityLabel="Refresh live crowd data"
+          >
+            {isRefreshing ? (
+              <ActivityIndicator size="small" color={COLORS.primary} />
+            ) : (
+              <Ionicons name="refresh" size={18} color={COLORS.text} />
+            )}
+          </Pressable>
+        </View>
+      </View>
+
+      {/* Top 6 Hottest Spots Quick-Jump Strip */}
+      <View style={styles.quickStripWrap}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.quickStrip}
+        >
+          {hotspots.slice(0, 7).map((spot, idx) => {
+            const meta = LEVEL_META[spot.level];
+            const active = spot.id === selectedHotspot?.id;
+            return (
+              <Pressable
+                key={spot.id}
+                onPress={() => setSelectedHotspotId(spot.id)}
+                style={[
+                  styles.quickChip,
+                  active && {
+                    borderColor: meta.color,
+                    backgroundColor: meta.softBg,
+                  },
+                ]}
+              >
+                <Text style={[styles.quickRank, { color: meta.color }]}>
+                  #{idx + 1}
+                </Text>
+                <Text style={styles.quickName} numberOfLines={1}>
+                  {spot.shortName}
+                </Text>
+                <Text style={[styles.quickScore, { color: meta.color }]}>
+                  {spot.score}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      {/* Main Interactive Map Area */}
+      <View style={styles.mapWrap}>
+        <HotspotMap
+          hotspots={hotspots}
+          taxis={taxis}
+          userLocation={userLocation}
+          selectedHotspotId={selectedHotspot?.id ?? null}
+          onSelectHotspot={setSelectedHotspotId}
+          showTaxis={showTaxis}
+        />
+
+        {/* Legend Pill */}
+        <View style={styles.legendBar} pointerEvents="none">
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: COLORS.surge }]} />
+            <Text style={styles.legendText}>Surge 82+</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: COLORS.high }]} />
+            <Text style={styles.legendText}>Busy</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: COLORS.moderate }]} />
+            <Text style={styles.legendText}>Mod</Text>
+          </View>
+          {showTaxis && (
+            <View style={styles.legendItem}>
+              <View
+                style={[
+                  styles.legendDot,
+                  { backgroundColor: '#FACC15', width: 6, height: 6 },
+                ]}
+              />
+              <Text style={styles.legendText}>Empty Taxis</Text>
+            </View>
+          )}
+        </View>
+      </View>
+
+      {/* Selected Hotspot Floating Action Card */}
+      {selectedHotspot && (
+        <View style={styles.bottomCardWrap}>
+          <HotspotCard
+            hotspot={selectedHotspot}
+            preferredNavApp={settings.preferredNavApp}
+            compact
+          />
+        </View>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderSubtle,
+  },
+  brandCol: {
+    flex: 1,
+    gap: 2,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  appTitle: {
+    color: COLORS.text,
+    fontSize: 19,
+    fontWeight: '900',
+    letterSpacing: -0.4,
+  },
+  appTitleAccent: {
+    color: COLORS.primary,
+  },
+  liveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  liveText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  subText: {
+    color: COLORS.textSecondary,
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  iconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickStripWrap: {
+    backgroundColor: COLORS.bg,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderSubtle,
+  },
+  quickStrip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 7,
+  },
+  quickChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  quickRank: {
+    fontSize: 11,
+    fontWeight: '900',
+  },
+  quickName: {
+    color: COLORS.text,
+    fontSize: 12,
+    fontWeight: '700',
+    maxWidth: 96,
+  },
+  quickScore: {
+    fontSize: 11.5,
+    fontWeight: '900',
+  },
+  mapWrap: {
+    flex: 1,
+    position: 'relative',
+  },
+  legendBar: {
+    position: 'absolute',
+    left: 12,
+    top: 12,
+    zIndex: 500,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(9, 13, 22, 0.85)',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  legendDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  legendText: {
+    color: COLORS.textSecondary,
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  bottomCardWrap: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: COLORS.bg,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.borderSubtle,
+  },
+});

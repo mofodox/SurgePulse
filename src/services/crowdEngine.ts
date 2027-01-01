@@ -1,0 +1,205 @@
+import {
+  Coordinates,
+  CrowdLevel,
+  DemandTrend,
+  EnrichedHotspot,
+  HotspotBase,
+  SurgeEvent,
+  WeatherAreaForecast,
+} from '../types/crowd';
+
+const EARTH_RADIUS_KM = 6371;
+
+export function haversineKm(a: Coordinates, b: Coordinates): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(b.latitude - a.latitude);
+  const dLng = toRad(b.longitude - a.longitude);
+  const sinLat = Math.sin(dLat / 2);
+  const sinLng = Math.sin(dLng / 2);
+  const h =
+    sinLat * sinLat +
+    Math.cos(toRad(a.latitude)) * Math.cos(toRad(b.latitude)) * sinLng * sinLng;
+  return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+export function estimateDriveMinutes(distanceKm: number): number {
+  // Average Singapore city driving speed ~28 km/h including traffic lights
+  return Math.max(2, Math.round((distanceKm / 28) * 60));
+}
+
+export function scoreToLevel(score: number): CrowdLevel {
+  if (score >= 82) return 'surge';
+  if (score >= 65) return 'high';
+  if (score >= 45) return 'moderate';
+  return 'quiet';
+}
+
+export function scoreToSurgeLabel(score: number): string {
+  if (score >= 90) return '2.0x – 2.6x';
+  if (score >= 82) return '1.6x – 2.1x';
+  if (score >= 70) return '1.3x – 1.6x';
+  if (score >= 55) return '1.1x – 1.3x';
+  return '1.0x Base';
+}
+
+interface ComputeParams {
+  hotspots: HotspotBase[];
+  userLocation: Coordinates;
+  taxis: Coordinates[];
+  forecastsByArea: Record<string, WeatherAreaForecast>;
+  stationCrowd: Record<string, 'h' | 'm' | 'l'>;
+  events: SurgeEvent[];
+  now: Date;
+}
+
+export function computeEnrichedHotspots(params: ComputeParams): EnrichedHotspot[] {
+  const {
+    hotspots,
+    userLocation,
+    taxis,
+    forecastsByArea,
+    stationCrowd,
+    events,
+    now,
+  } = params;
+
+  const hour = now.getHours();
+  const nextHour = (hour + 1) % 24;
+  const day = now.getDay();
+  const isWeekend = day === 0 || day === 6 || (day === 5 && hour >= 18);
+
+  return hotspots
+    .map((spot) => {
+      const curve = isWeekend ? spot.weekendCurve : spot.weekdayCurve;
+      const baseDemand = curve[hour] ?? 55;
+      const nextDemand = curve[nextHour] ?? 55;
+
+      // 1. Nearby available taxis within 1.5km radius
+      let nearbyTaxis = 0;
+      for (const taxi of taxis) {
+        if (
+          Math.abs(taxi.latitude - spot.latitude) <= 0.016 &&
+          Math.abs(taxi.longitude - spot.longitude) <= 0.016
+        ) {
+          if (haversineKm(spot, taxi) <= 1.5) {
+            nearbyTaxis += 1;
+          }
+        }
+      }
+
+      // 2. Weather lookup
+      const weather = forecastsByArea[spot.neaArea.toLowerCase()];
+      const weatherForecast = weather?.forecast ?? 'Partly Cloudy';
+      const isRainy = weather?.isRainy ?? false;
+      const isHeavyRain = weather?.isHeavyRain ?? false;
+
+      // 3. LTA MRT crowd lookup (highest crowd among nearby station codes)
+      let mrtCrowdLevel: 'h' | 'm' | 'l' | null = null;
+      for (const code of spot.mrtCodes) {
+        const lvl = stationCrowd[code];
+        if (lvl === 'h') {
+          mrtCrowdLevel = 'h';
+          break;
+        }
+        if (lvl === 'm') {
+          mrtCrowdLevel = 'm';
+        } else if (lvl === 'l' && !mrtCrowdLevel) {
+          mrtCrowdLevel = 'l';
+        }
+      }
+
+      // 4. Upcoming surge events at this hotspot
+      const matchingEvent = events.find(
+        (e) => e.hotspotId === spot.id && e.minutesToPeak <= 65
+      );
+
+      // Composite score calculation
+      let score = baseDemand;
+      const reasons: string[] = [];
+
+      // Weather boost
+      if (isHeavyRain) {
+        score += 20;
+        reasons.push(`${weatherForecast} surge boost`);
+      } else if (isRainy) {
+        score += 12;
+        reasons.push(`${weatherForecast} demand lift`);
+      }
+
+      // Supply gap adjustment (low empty taxis near high demand = strong PHV surge!)
+      let supplyStatus: 'scarce' | 'balanced' | 'crowded' = 'balanced';
+      if (nearbyTaxis <= 8) {
+        supplyStatus = 'scarce';
+        if (baseDemand >= 55) {
+          score += 10;
+          reasons.push(`Low taxi supply (${nearbyTaxis} empty nearby)`);
+        }
+      } else if (nearbyTaxis >= 35) {
+        supplyStatus = 'crowded';
+        score -= 5;
+      }
+
+      // LTA MRT station crowd boost
+      if (mrtCrowdLevel === 'h') {
+        score += 10;
+        reasons.push('MRT station high crowd');
+      } else if (mrtCrowdLevel === 'm') {
+        score += 4;
+      }
+
+      // Event dispersal boost
+      if (matchingEvent) {
+        const eventBoost = matchingEvent.minutesToPeak <= 35 ? 18 : 11;
+        score += eventBoost;
+        reasons.push(`${matchingEvent.title} in ${matchingEvent.minutesToPeak}m`);
+      }
+
+      // Clamp 12..99
+      score = Math.max(12, Math.min(99, Math.round(score)));
+
+      // Determine trend
+      let trend: DemandTrend = 'steady';
+      const delta = nextDemand - baseDemand;
+      if (matchingEvent && matchingEvent.minutesToPeak <= 45) {
+        trend = 'rising';
+      } else if (score >= 85 && delta >= -4) {
+        trend = 'peaking';
+      } else if (delta >= 6) {
+        trend = 'rising';
+      } else if (delta <= -8) {
+        trend = 'cooling';
+      }
+
+      if (reasons.length === 0) {
+        if (score >= 75) {
+          reasons.push(isWeekend ? 'Weekend peak crowd flow' : 'Peak hour rider demand');
+        } else if (score >= 55) {
+          reasons.push('Steady commuter & mall traffic');
+        } else {
+          reasons.push('Off-peak window — light demand');
+        }
+      }
+
+      const distanceKm = Number(haversineKm(userLocation, spot).toFixed(1));
+      const etaMinutes = estimateDriveMinutes(distanceKm);
+
+      return {
+        ...spot,
+        score,
+        level: scoreToLevel(score),
+        trend,
+        estimatedSurge: scoreToSurgeLabel(score),
+        nearbyTaxis,
+        supplyStatus,
+        weatherForecast,
+        isRainy,
+        isHeavyRain,
+        mrtCrowdLevel,
+        distanceKm,
+        etaMinutes,
+        reasons: reasons.slice(0, 3),
+        activeEventTitle: matchingEvent?.title,
+      };
+    })
+    .sort((a, b) => b.score - a.score);
+}
