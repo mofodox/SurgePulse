@@ -1,10 +1,15 @@
 const TRAIN_LINES = ['NSL', 'EWL', 'CCL', 'DTL', 'NEL', 'TEL'] as const;
 const FETCH_TIMEOUT_MS = 7000;
 
+interface LineCrowdFetch {
+  ok: boolean;
+  crowd: Record<string, 'h' | 'm' | 'l'>;
+}
+
 async function fetchLineCrowd(
   line: string,
   accountKey: string
-): Promise<Record<string, 'h' | 'm' | 'l'>> {
+): Promise<LineCrowdFetch> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
@@ -19,21 +24,21 @@ async function fetchLineCrowd(
         signal: controller.signal,
       }
     );
-    if (!res.ok) return {};
+    if (!res.ok) return { ok: false, crowd: {} };
     const json = (await res.json()) as {
       value?: { Station?: string; CrowdLevel?: string }[];
     };
-    const result: Record<string, 'h' | 'm' | 'l'> = {};
+    const crowd: Record<string, 'h' | 'm' | 'l'> = {};
     for (const item of json?.value ?? []) {
       const station = item.Station;
       const level = item.CrowdLevel?.toLowerCase();
       if (station && (level === 'h' || level === 'm' || level === 'l')) {
-        result[station] = level;
+        crowd[station] = level;
       }
     }
-    return result;
+    return { ok: true, crowd };
   } catch {
-    return {};
+    return { ok: false, crowd: {} };
   } finally {
     clearTimeout(timer);
   }
@@ -53,14 +58,17 @@ async function handleProxyRequest(accountKey: string) {
   );
 
   const stationCrowd: Record<string, 'h' | 'm' | 'l'> = {};
-  for (const map of perLineResults) {
-    Object.assign(stationCrowd, map);
+  let anyHttpOk = false;
+  for (const lineRes of perLineResults) {
+    if (lineRes.ok) anyHttpOk = true;
+    Object.assign(stationCrowd, lineRes.crowd);
   }
 
-  const anySucceeded = Object.keys(stationCrowd).length > 0;
+  const hasActiveCrowd = Object.keys(stationCrowd).length > 0;
+  const status = hasActiveCrowd ? 'live' : anyHttpOk ? 'closed' : 'fallback';
   return Response.json(
     {
-      status: anySucceeded ? 'live' : 'fallback',
+      status,
       stationCrowd,
     },
     {

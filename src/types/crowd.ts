@@ -51,7 +51,7 @@ export interface WeatherAreaForecast {
 export interface LiveApiStatus {
   taxiApi: 'live' | 'fallback' | 'loading' | 'disabled';
   weatherApi: 'live' | 'fallback' | 'loading' | 'disabled';
-  ltaApi: 'live' | 'unconfigured' | 'fallback' | 'disabled';
+  ltaApi: 'live' | 'closed' | 'unconfigured' | 'fallback' | 'disabled';
   totalTaxisIslandwide: number;
   lastUpdatedAt: number | null;
   weatherValidPeriod: string | null;

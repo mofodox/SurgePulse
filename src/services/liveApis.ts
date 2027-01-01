@@ -16,7 +16,7 @@ export interface WeatherApiResult {
 }
 
 export interface LtaCrowdApiResult {
-  status: 'live' | 'unconfigured' | 'fallback';
+  status: 'live' | 'closed' | 'unconfigured' | 'fallback';
   stationCrowd: Record<string, 'h' | 'm' | 'l'>;
 }
 
@@ -167,7 +167,7 @@ export async function fetchLtaMrtCrowd(): Promise<LtaCrowdApiResult> {
         return { status: 'fallback', stationCrowd: {} };
       }
       const json = (await res.json()) as {
-        status?: 'live' | 'unconfigured' | 'fallback';
+        status?: 'live' | 'closed' | 'unconfigured' | 'fallback';
         stationCrowd?: Record<string, 'h' | 'm' | 'l'>;
       };
       return {
@@ -186,7 +186,8 @@ export async function fetchLtaMrtCrowd(): Promise<LtaCrowdApiResult> {
 
   const lines = ['NSL', 'EWL', 'CCL', 'DTL', 'NEL', 'TEL'];
   const stationCrowd: Record<string, 'h' | 'm' | 'l'> = {};
-  let anySucceeded = false;
+  let anyHttpOk = false;
+  let hasActiveCrowd = false;
 
   await Promise.all(
     lines.map(async (line) => {
@@ -201,13 +202,14 @@ export async function fetchLtaMrtCrowd(): Promise<LtaCrowdApiResult> {
           }
         );
         if (!res.ok) return;
+        anyHttpOk = true;
         const json = await res.json();
         const items: { Station: string; CrowdLevel: string }[] = json?.value ?? [];
         for (const item of items) {
           const level = item.CrowdLevel?.toLowerCase();
           if (level === 'h' || level === 'm' || level === 'l') {
             stationCrowd[item.Station] = level;
-            anySucceeded = true;
+            hasActiveCrowd = true;
           }
         }
       } catch {
@@ -217,7 +219,7 @@ export async function fetchLtaMrtCrowd(): Promise<LtaCrowdApiResult> {
   );
 
   return {
-    status: anySucceeded ? 'live' : 'fallback',
+    status: hasActiveCrowd ? 'live' : anyHttpOk ? 'closed' : 'fallback',
     stationCrowd,
   };
 }

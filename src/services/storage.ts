@@ -15,7 +15,11 @@ export async function loadDriverSettings(): Promise<DriverSettings> {
   try {
     const raw = await AsyncStorage.getItem(SETTINGS_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    return {
+      ...DEFAULT_SETTINGS,
+      ...JSON.parse(raw),
+      dataMode: 'hybrid',
+    };
   } catch {
     return DEFAULT_SETTINGS;
   }

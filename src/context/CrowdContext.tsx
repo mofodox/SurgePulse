@@ -51,7 +51,15 @@ interface CrowdContextValue {
   requestGpsLocation: () => Promise<void>;
 }
 
-const CrowdContext = createContext<CrowdContextValue | null>(null);
+const CROWD_CONTEXT_KEY = Symbol.for('surgepulse.CrowdContext');
+const globalContextStore = globalThis as Record<
+  symbol,
+  React.Context<CrowdContextValue | null> | undefined
+>;
+const CrowdContext: React.Context<CrowdContextValue | null> =
+  globalContextStore[CROWD_CONTEXT_KEY] ??
+  (globalContextStore[CROWD_CONTEXT_KEY] =
+    createContext<CrowdContextValue | null>(null));
 
 function getSimulatedCoords(spotId: string): Coordinates {
   const spot = SINGAPORE_HOTSPOTS.find((h) => h.id === spotId) ?? SINGAPORE_HOTSPOTS[4];
