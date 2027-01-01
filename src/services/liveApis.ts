@@ -148,25 +148,21 @@ export async function fetchSingaporeWeather(): Promise<WeatherApiResult> {
 }
 
 /**
- * Fetches live MRT station crowd density from LTA DataMall if AccountKey is configured.
- * On Web, routes through our same-origin `/api/lta-crowd` proxy to avoid browser CORS blocks.
- * On iOS/Android, calls LTA DataMall directly.
+ * Fetches live MRT station crowd density from LTA DataMall automatically using
+ * developer-configured environment variables (no user API key entry needed).
+ * - On Web: calls same-origin `/api/lta-crowd` (uses server `LTA_API_KEY`).
+ * - On iOS/Android: uses hosted `${EXPO_PUBLIC_API_BASE_URL}/api/lta-crowd` if configured,
+ *   otherwise falls back to direct LTA DataMall with `EXPO_PUBLIC_LTA_API_KEY` for local dev.
  */
-export async function fetchLtaMrtCrowd(apiKey: string): Promise<LtaCrowdApiResult> {
-  const trimmed = apiKey.trim();
-  if (!trimmed) {
-    return { status: 'unconfigured', stationCrowd: {} };
-  }
+export async function fetchLtaMrtCrowd(): Promise<LtaCrowdApiResult> {
+  const apiBaseUrl = (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  const fallbackClientKey = (process.env.EXPO_PUBLIC_LTA_API_KEY ?? '').trim();
 
-  if (Platform.OS === 'web') {
+  // 1. Web (always same-origin proxy) or Mobile with hosted API proxy URL
+  if (Platform.OS === 'web' || apiBaseUrl.length > 0) {
+    const endpoint = Platform.OS === 'web' ? '/api/lta-crowd' : `${apiBaseUrl}/api/lta-crowd`;
     try {
-      const res = await fetchWithTimeout('/api/lta-crowd', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ apiKey: trimmed }),
-      });
+      const res = await fetchWithTimeout(endpoint, { method: 'GET' });
       if (!res.ok) {
         return { status: 'fallback', stationCrowd: {} };
       }
@@ -183,6 +179,11 @@ export async function fetchLtaMrtCrowd(apiKey: string): Promise<LtaCrowdApiResul
     }
   }
 
+  // 2. Mobile direct mode (local dev without a hosted API server)
+  if (!fallbackClientKey) {
+    return { status: 'unconfigured', stationCrowd: {} };
+  }
+
   const lines = ['NSL', 'EWL', 'CCL', 'DTL', 'NEL', 'TEL'];
   const stationCrowd: Record<string, 'h' | 'm' | 'l'> = {};
   let anySucceeded = false;
@@ -194,7 +195,7 @@ export async function fetchLtaMrtCrowd(apiKey: string): Promise<LtaCrowdApiResul
           `https://datamall2.mytransport.sg/ltaodataservice/PCDRealTime?TrainLine=${line}`,
           {
             headers: {
-              AccountKey: trimmed,
+              AccountKey: fallbackClientKey,
               accept: 'application/json',
             },
           }

@@ -1,11 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -35,30 +34,16 @@ export default function SettingsScreen() {
     isRefreshing,
   } = useCrowd();
 
-  const [ltaKeyInput, setLtaKeyInput] = useState(settings.ltaApiKey);
-  const [savedToast, setSavedToast] = useState<string | null>(null);
-
-  const showToast = (msg: string) => {
-    setSavedToast(msg);
-    setTimeout(() => setSavedToast(null), 2600);
-  };
-
-  const handleSaveLtaKey = async () => {
-    await updateSettings({ ltaApiKey: ltaKeyInput.trim() });
-    showToast('LTA DataMall key saved — syncing feeds...');
-    await refreshData();
-  };
-
   const statusColor = (s: string) => {
     if (s === 'live') return COLORS.primary;
-    if (s === 'fallback' || s === 'unconfigured') return COLORS.moderate;
+    if (s === 'fallback') return COLORS.moderate;
     return COLORS.textMuted;
   };
 
   const statusLabel = (s: string) => {
     if (s === 'live') return 'LIVE';
     if (s === 'fallback') return 'FALLBACK';
-    if (s === 'unconfigured') return 'OPTIONAL KEY';
+    if (s === 'unconfigured') return 'STANDBY';
     if (s === 'loading') return 'SYNCING';
     return 'SIMULATED';
   };
@@ -69,7 +54,7 @@ export default function SettingsScreen() {
         <View>
           <Text style={styles.title}>Data Sources & Setup</Text>
           <Text style={styles.subtitle}>
-            Configure live Singapore APIs, GPS & navigation app
+            Live Singapore feeds, GPS & preferred navigation app
           </Text>
         </View>
         <Pressable onPress={refreshData} style={styles.syncBtn}>
@@ -80,19 +65,12 @@ export default function SettingsScreen() {
         </Pressable>
       </View>
 
-      {savedToast && (
-        <View style={styles.toast}>
-          <Ionicons name="checkmark-circle" size={16} color={COLORS.primary} />
-          <Text style={styles.toastText}>{savedToast}</Text>
-        </View>
-      )}
-
       <ScrollView contentContainerStyle={styles.scroll}>
         {/* 1. Live Singapore Data Feeds Status */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Live Public Data Feeds (Singapore)</Text>
           <Text style={styles.cardDesc}>
-            Combines Data.gov.sg live feeds with SG peak-hour demand models.
+            Combines live Singapore transport & weather feeds with peak-hour demand models.
           </Text>
 
           <View style={styles.modeRow}>
@@ -122,7 +100,7 @@ export default function SettingsScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.feedName}>Data.gov.sg Taxi Availability</Text>
                 <Text style={styles.feedSub}>
-                  {apiStatus.totalTaxisIslandwide.toLocaleString()} empty taxis islandwide (free, no key)
+                  {apiStatus.totalTaxisIslandwide.toLocaleString()} empty taxis islandwide
                 </Text>
               </View>
               <View
@@ -146,7 +124,7 @@ export default function SettingsScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.feedName}>NEA 2-Hour Weather Forecast</Text>
                 <Text style={styles.feedSub}>
-                  Auto-detects rain & thunderstorm surge zones (free, no key)
+                  Auto-detects rain & thunderstorm surge zones
                 </Text>
               </View>
               <View
@@ -170,7 +148,7 @@ export default function SettingsScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.feedName}>LTA DataMall MRT Crowd Density</Text>
                 <Text style={styles.feedSub}>
-                  Optional AccountKey for real-time MRT station crowd (Web proxy + Mobile)
+                  Real-time MRT station crowd across 6 lines
                 </Text>
               </View>
               <View
@@ -189,20 +167,6 @@ export default function SettingsScreen() {
                 </Text>
               </View>
             </View>
-          </View>
-
-          <View style={styles.inputRow}>
-            <TextInput
-              value={ltaKeyInput}
-              onChangeText={setLtaKeyInput}
-              placeholder="Optional: Paste LTA DataMall AccountKey"
-              placeholderTextColor={COLORS.textMuted}
-              secureTextEntry
-              style={styles.input}
-            />
-            <Pressable onPress={handleSaveLtaKey} style={styles.saveSmallBtn}>
-              <Text style={styles.saveSmallText}>Save</Text>
-            </Pressable>
           </View>
         </View>
 
@@ -351,21 +315,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '900',
   },
-  toast: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(16, 185, 129, 0.16)',
-    borderBottomWidth: 1,
-    borderColor: COLORS.primary,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-  },
-  toastText: {
-    color: COLORS.primary,
-    fontSize: 12.5,
-    fontWeight: '700',
-  },
   scroll: {
     padding: 16,
     gap: 14,
@@ -445,32 +394,6 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontSize: 10,
-    fontWeight: '900',
-  },
-  inputRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  input: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 10,
-    paddingHorizontal: 11,
-    paddingVertical: 9,
-    color: COLORS.text,
-    fontSize: 13,
-  },
-  saveSmallBtn: {
-    backgroundColor: COLORS.primary,
-    paddingHorizontal: 14,
-    justifyContent: 'center',
-    borderRadius: 10,
-  },
-  saveSmallText: {
-    color: '#052E16',
-    fontSize: 12.5,
     fontWeight: '900',
   },
   navRow: {

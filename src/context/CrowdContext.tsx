@@ -178,7 +178,7 @@ export function CrowdProvider({ children }: { children: React.ReactNode }) {
     const [taxiRes, weatherRes, ltaRes] = await Promise.all([
       fetchSingaporeTaxis(),
       fetchSingaporeWeather(),
-      fetchLtaMrtCrowd(settings.ltaApiKey),
+      fetchLtaMrtCrowd(),
     ]);
 
     setTaxis(taxiRes.taxis);
@@ -194,7 +194,7 @@ export function CrowdProvider({ children }: { children: React.ReactNode }) {
       weatherValidPeriod: weatherRes.validPeriod,
     });
     setIsRefreshing(false);
-  }, [settings.dataMode, settings.ltaApiKey]);
+  }, [settings.dataMode]);
 
   // Initial fetch & auto-refresh timer
   useEffect(() => {

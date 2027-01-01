@@ -91,7 +91,6 @@ export interface EnrichedHotspot extends HotspotBase {
 export interface DriverSettings {
   preferredNavApp: NavApp;
   dataMode: DataMode;
-  ltaApiKey: string;
   autoRefreshMinutes: number;
   useLiveGps: boolean;
   simulatedLocationId: string;

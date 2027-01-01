@@ -6,7 +6,6 @@ const SETTINGS_KEY = '@sg_crowd_checker_settings_v1';
 export const DEFAULT_SETTINGS: DriverSettings = {
   preferredNavApp: 'google',
   dataMode: 'hybrid',
-  ltaApiKey: process.env.EXPO_PUBLIC_LTA_API_KEY ?? '',
   autoRefreshMinutes: 3,
   useLiveGps: true,
   simulatedLocationId: 'orchard-ion',

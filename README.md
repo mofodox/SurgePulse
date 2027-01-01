@@ -129,16 +129,17 @@ npm run ios
 npm run android
 ```
 
-### Optional: Configure LTA DataMall API Key
-You can paste your free LTA DataMall `AccountKey` directly inside the **Sources** tab in the app, or set it via environment variable:
+### Optional: Configure LTA DataMall API Key (Developer-Managed)
+Drivers never need to enter an API key in the app. Configure your LTA DataMall `AccountKey` via environment variables (see `.env.example`):
 
-```bash
-# For local development / mobile
-EXPO_PUBLIC_LTA_API_KEY=your_lta_account_key
-
-# Server-only key for Web API proxy (/api/lta-crowd)
-LTA_API_KEY=your_lta_account_key
-```
+- **Local development (`.env.development`):**
+  ```bash
+  LTA_API_KEY=your_lta_account_key
+  # Optional if testing mobile via Expo Go without a hosted proxy:
+  EXPO_PUBLIC_LTA_API_KEY=your_lta_account_key
+  ```
+- **Production (EAS Hosting / EAS Build):**
+  Set `LTA_API_KEY` as a secret in your Expo project dashboard (`expo.dev` → Environment Variables), and set `EXPO_PUBLIC_API_BASE_URL=https://your-app.expo.app` so both Web and Mobile route MRT crowd lookups cleanly through `/api/lta-crowd` without exposing your key in the mobile binary.
 
 ---
 
