@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { HotspotCard } from '../../components/HotspotCard';
+import { DraggableHotspotSheet } from '../../components/DraggableHotspotSheet';
 import { HotspotMap } from '../../components/HotspotMap';
 import { COLORS, LEVEL_META } from '../../constants/theme';
 import { useCrowd } from '../../context/CrowdContext';
@@ -195,18 +195,15 @@ export default function RadarMapScreen() {
             </View>
           )}
         </View>
-      </View>
 
-      {/* Selected Hotspot Floating Action Card */}
-      {selectedHotspot && (
-        <View style={styles.bottomCardWrap}>
-          <HotspotCard
+        {/* Draggable Bottom Sheet (Expanded Details ↔ Hidden Summary Bar) */}
+        {selectedHotspot && (
+          <DraggableHotspotSheet
             hotspot={selectedHotspot}
             preferredNavApp={settings.preferredNavApp}
-            compact
           />
-        </View>
-      )}
+        )}
+      </View>
     </SafeAreaView>
   );
 }
@@ -350,12 +347,5 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     fontSize: 10.5,
     fontWeight: '700',
-  },
-  bottomCardWrap: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: COLORS.bg,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.borderSubtle,
   },
 });

@@ -11,6 +11,7 @@ interface HotspotCardProps {
   preferredNavApp: NavApp;
   onCardPress?: (hotspotId: string) => void;
   compact?: boolean;
+  embedded?: boolean;
   rank?: number;
 }
 
@@ -26,6 +27,7 @@ export function HotspotCard({
   preferredNavApp,
   onCardPress,
   compact = false,
+  embedded = false,
   rank,
 }: HotspotCardProps) {
   const meta = LEVEL_META[hotspot.level];
@@ -46,7 +48,11 @@ export function HotspotCard({
       style={({ pressed }) => [
         styles.card,
         compact && styles.cardCompact,
-        { borderColor: hotspot.level === 'surge' ? 'rgba(239,68,68,0.45)' : COLORS.border },
+        embedded && styles.cardEmbedded,
+        !embedded && {
+          borderColor:
+            hotspot.level === 'surge' ? 'rgba(239,68,68,0.45)' : COLORS.border,
+        },
         pressed && onCardPress ? { opacity: 0.92 } : null,
       ]}
     >
@@ -145,7 +151,7 @@ export function HotspotCard({
         <View style={styles.chip}>
           <Ionicons name="cash-outline" size={12} color={COLORS.textSecondary} />
           <Text style={styles.chipText}>
-            S${hotspot.avgFareSgd[0]}–{hotspot.avgFareSgd[1]}
+            ~S${hotspot.avgFareSgd[0]}-S${hotspot.avgFareSgd[1]}
           </Text>
         </View>
 
@@ -224,6 +230,11 @@ const styles = StyleSheet.create({
     padding: 12,
     gap: 8,
     backgroundColor: COLORS.surfaceGlass,
+  },
+  cardEmbedded: {
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    borderRadius: 0,
   },
   topRow: {
     flexDirection: 'row',
