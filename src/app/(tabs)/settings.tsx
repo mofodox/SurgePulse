@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { TabSkeleton } from '../../components/TabSkeleton';
 import { COLORS } from '../../constants/theme';
 import { useCrowd } from '../../context/CrowdContext';
 
@@ -22,6 +23,13 @@ export default function SettingsScreen() {
     requestGpsLocation,
     isRefreshing,
   } = useCrowd();
+
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 120);
+    return () => clearTimeout(timer);
+  }, []);
 
   const statusColor = (s: string) => {
     if (s === 'live') return COLORS.primary;
@@ -38,6 +46,10 @@ export default function SettingsScreen() {
     if (s === 'loading') return 'SYNCING';
     return 'LIVE';
   };
+
+  if (!ready || (isRefreshing && apiStatus.lastUpdatedAt === null)) {
+    return <TabSkeleton variant="settings" />;
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>

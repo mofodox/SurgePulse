@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { HotspotCard } from '../../components/HotspotCard';
+import { TabSkeleton } from '../../components/TabSkeleton';
 import { CATEGORY_LABELS, COLORS } from '../../constants/theme';
 import { useCrowd } from '../../context/CrowdContext';
 
@@ -36,6 +37,7 @@ export default function HotspotsListScreen() {
   const router = useRouter();
   const {
     hotspots,
+    apiStatus,
     settings,
     isRefreshing,
     refreshData,
@@ -45,6 +47,12 @@ export default function HotspotsListScreen() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<SortKey>('smart');
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 140);
+    return () => clearTimeout(timer);
+  }, []);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -77,6 +85,12 @@ export default function HotspotsListScreen() {
     setSelectedHotspotId(spotId);
     router.push('/');
   };
+
+  const isInitialLoading = !ready || (isRefreshing && apiStatus.lastUpdatedAt === null);
+
+  if (isInitialLoading) {
+    return <TabSkeleton variant="hotspots" />;
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -164,6 +178,9 @@ export default function HotspotsListScreen() {
       <FlatList
         data={filtered}
         keyExtractor={(item) => item.id}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={7}
         contentContainerStyle={styles.listContent}
         refreshControl={
           <RefreshControl

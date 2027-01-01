@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { TabSkeleton } from '../../components/TabSkeleton';
 import { COLORS } from '../../constants/theme';
 import { useCrowd } from '../../context/CrowdContext';
 import { haversineKm } from '../../services/crowdEngine';
@@ -66,6 +67,12 @@ export default function PredictorsScreen() {
   } = useCrowd();
 
   const [showAllIncidents, setShowAllIncidents] = useState(false);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 120);
+    return () => clearTimeout(timer);
+  }, []);
 
   const rainyAreas = useMemo(
     () =>
@@ -116,6 +123,10 @@ export default function PredictorsScreen() {
         return 'time';
     }
   };
+
+  if (!ready || (isRefreshing && apiStatus.lastUpdatedAt === null)) {
+    return <TabSkeleton variant="predictors" />;
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
