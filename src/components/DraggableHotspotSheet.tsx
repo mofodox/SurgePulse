@@ -172,7 +172,7 @@ export function DraggableHotspotSheet({
                 </Text>
               </View>
               <Text style={styles.summaryFare}>
-                ~S${hotspot.avgFareSgd[0]}-S${hotspot.avgFareSgd[1]}
+                ~S${hotspot.estimatedFareSgd[0]}-S${hotspot.estimatedFareSgd[1]}
               </Text>
             </View>
           </Pressable>

@@ -84,6 +84,8 @@ export interface EnrichedHotspot extends HotspotBase {
   level: CrowdLevel;
   trend: DemandTrend;
   estimatedSurge: string;
+  estimatedFareSgd: [number, number];
+  isLateNightRate: boolean;
   nearbyTaxis: number;
   supplyStatus: 'scarce' | 'balanced' | 'crowded';
   weatherForecast: string;

@@ -34,12 +34,43 @@ export function scoreToLevel(score: number): CrowdLevel {
   return 'quiet';
 }
 
+export function scoreToSurgeRange(score: number): [number, number] {
+  if (score >= 90) return [2.0, 2.6];
+  if (score >= 82) return [1.6, 2.1];
+  if (score >= 70) return [1.3, 1.6];
+  if (score >= 55) return [1.1, 1.3];
+  return [1.0, 1.0];
+}
+
 export function scoreToSurgeLabel(score: number): string {
-  if (score >= 90) return '2.0x – 2.6x';
-  if (score >= 82) return '1.6x – 2.1x';
-  if (score >= 70) return '1.3x – 1.6x';
-  if (score >= 55) return '1.1x – 1.3x';
-  return '1.0x Base';
+  const [min, max] = scoreToSurgeRange(score);
+  if (min === 1.0 && max === 1.0) return '1.0x Base';
+  return `${min.toFixed(1)}x – ${max.toFixed(1)}x`;
+}
+
+export function computeEstimatedFareRange(
+  baseFareSgd: [number, number],
+  score: number,
+  sgtHour: number
+): { estimatedFareSgd: [number, number]; isLateNightRate: boolean } {
+  const [surgeMin, surgeMax] = scoreToSurgeRange(score);
+  const isLateNightRate = sgtHour >= 0 && sgtHour < 6;
+
+  // Singapore late-night (12 AM – 6 AM) lifts base fares ~25%, moderating slightly when surge is already high
+  const nightBoostMin = isLateNightRate ? (surgeMin > 1.0 ? 1.15 : 1.25) : 1.0;
+  const nightBoostMax = isLateNightRate ? (surgeMax > 1.0 ? 1.12 : 1.25) : 1.0;
+
+  // Blend upper surge multiplier (65%) since baseMax already reflects longer-distance trips
+  const effMin = Math.min(2.35, surgeMin * nightBoostMin);
+  const effMax = Math.min(2.35, (1 + (surgeMax - 1) * 0.65) * nightBoostMax);
+
+  const minFare = Math.round(baseFareSgd[0] * effMin);
+  const maxFare = Math.max(minFare + 6, Math.round(baseFareSgd[1] * effMax));
+
+  return {
+    estimatedFareSgd: [minFare, maxFare],
+    isLateNightRate,
+  };
 }
 
 interface ComputeParams {
@@ -188,6 +219,11 @@ export function computeEnrichedHotspots(params: ComputeParams): EnrichedHotspot[
 
       const distanceKm = Number(haversineKm(userLocation, spot).toFixed(1));
       const etaMinutes = estimateDriveMinutes(distanceKm);
+      const { estimatedFareSgd, isLateNightRate } = computeEstimatedFareRange(
+        spot.avgFareSgd,
+        score,
+        hour
+      );
 
       return {
         ...spot,
@@ -195,6 +231,8 @@ export function computeEnrichedHotspots(params: ComputeParams): EnrichedHotspot[
         level: scoreToLevel(score),
         trend,
         estimatedSurge: scoreToSurgeLabel(score),
+        estimatedFareSgd,
+        isLateNightRate,
         nearbyTaxis,
         supplyStatus,
         weatherForecast,

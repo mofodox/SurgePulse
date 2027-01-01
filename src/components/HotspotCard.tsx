@@ -149,9 +149,9 @@ export function HotspotCard({
         </View>
 
         <View style={styles.chip}>
-          <Ionicons name="cash-outline" size={12} color={COLORS.textSecondary} />
-          <Text style={styles.chipText}>
-            ~S${hotspot.avgFareSgd[0]}-S${hotspot.avgFareSgd[1]}
+          <Ionicons name="cash-outline" size={12} color={COLORS.primary} />
+          <Text style={[styles.chipText, { color: COLORS.text, fontWeight: '700' }]}>
+            ~S${hotspot.estimatedFareSgd[0]}-S${hotspot.estimatedFareSgd[1]}
           </Text>
         </View>
 
