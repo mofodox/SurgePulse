@@ -10,10 +10,10 @@ Runs on **iOS**, **Android** (Expo Go & standalone APK), and **Web**.
 
 - **Interactive Singapore OneMap Night Radar Map**
   - Unified **Leaflet + SLA OneMap Night** dark street map across Web, iOS, and Android (no Google Maps API key required).
-  - Displays 49 curated Singapore PHV hotspots with live composite crowd scores, radius heat halos, pulsing driver GPS location, and up to 300 evenly sampled live empty taxis islandwide.
+  - Displays 50 curated Singapore PHV hotspots with live composite crowd scores, radius heat halos, pulsing driver GPS location, and up to 300 evenly sampled live empty taxis islandwide.
   - Floating `+` / `−` / **My Location** / **Full SG** controls, top-hotspot quick-jump bar, and one-tap **Google Maps**, **Waze**, or **Apple Maps** navigation with exact pickup driveway tips.
 - **Hotspots Near Me**
-  - Ranked list of all 49 Singapore hotspots with search, category filters (`Surge Only`, `Rain Boost`, `Airport`, `CBD`, `Malls`, `Nightlife`, `Events`, `Tourist`, `Heartland`, `Checkpoint`), and 3 sort modes:
+  - Ranked list of all 50 Singapore hotspots with search, category filters (`Surge Only`, `Rain Boost`, `Airport`, `CBD`, `Malls`, `Nightlife`, `Events`, `Tourist`, `Heartland`, `Checkpoint`), and 3 sort modes:
     - **Best Earning/ETA** (`score - etaMinutes × 1.1`)
     - **Hottest Score**
     - **Nearest**
@@ -92,7 +92,7 @@ crowd-checker/
     │   ├── HotspotMap.web.tsx          # Web Leaflet + OneMap Night interactive map
     │   └── ScoreBadge.tsx              # Circular color-coded crowd score badge
     ├── constants/
-    │   ├── singaporeHotspots.ts        # 49 Singapore PHV hotspots, hourly curves & event templates
+    │   ├── singaporeHotspots.ts        # 50 Singapore PHV hotspots, hourly curves & event templates
     │   └── theme.ts                    # Dark cockpit palette & demand level metadata
     ├── context/
     │   └── CrowdContext.tsx            # Live data fetching, GPS, auto-refresh & settings state

@@ -816,6 +816,21 @@ export const SINGAPORE_HOTSPOTS: HotspotBase[] = [
     weekdayCurve: MALL_WEEKDAY,
     weekendCurve: MALL_WEEKEND,
   },
+  {
+    id: 'west-mall',
+    name: 'West Mall (Bukit Batok)',
+    shortName: 'West Mall',
+    district: 'Bukit Batok',
+    neaArea: 'Bukit Batok',
+    category: 'mall',
+    latitude: 1.3499,
+    longitude: 103.7493,
+    pickupTip: 'Bukit Batok Central Link / West Mall Taxi Stand',
+    mrtCodes: ['NS2'],
+    avgFareSgd: [15, 27],
+    weekdayCurve: MALL_WEEKDAY,
+    weekendCurve: MALL_WEEKEND,
+  },
 ];
 
 interface RecurringWindowTemplate {
