@@ -59,6 +59,10 @@ const CUSTOM_CSS = `
 .sp-pin-pill.sp-pin-selected {
   transform: translate(-50%, -50%) scale(1.14);
 }
+.sp-pin-pill.sp-pin-compact {
+  padding: 5px 7px;
+  gap: 3px;
+}
 .sp-pin-score {
   font-size: 12px;
   font-weight: 900;
@@ -137,6 +141,7 @@ export function HotspotMap({
   const onSelectRef = useRef(onSelectHotspot);
   const didInitialFocusRef = useRef(false);
   const [mapReady, setMapReady] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState(SG_INITIAL_ZOOM);
 
   useEffect(() => {
     onSelectRef.current = onSelectHotspot;
@@ -188,6 +193,9 @@ export function HotspotMap({
       driverLayerRef.current = L.layerGroup().addTo(map);
       markerLayerRef.current = L.layerGroup().addTo(map);
       mapRef.current = map;
+      map.on('zoomend', () => {
+        setZoomLevel(map.getZoom());
+      });
       setMapReady(true);
 
       // Keep tiles sharp on container resize or tab switch
@@ -252,20 +260,24 @@ export function HotspotMap({
         interactive: false,
       }).addTo(heatLayer);
 
-      // Custom interactive pill marker
+      // Custom interactive pill marker (compact score-only at wide island zoom to avoid clutter across 46 spots)
+      const showLabel = isSelected || zoomLevel >= 13 || spot.level === 'surge';
       const bg = isSelected ? meta.color : 'rgba(13, 21, 38, 0.94)';
       const border = isSelected ? '#FFFFFF' : meta.color;
       const scoreColor = isSelected ? '#090D16' : meta.color;
       const labelColor = isSelected ? '#090D16' : COLORS.text;
+      const labelHtml = showLabel
+        ? `<span class="sp-pin-label" style="color:${labelColor};">${escapeHtml(spot.shortName)}</span>`
+        : '';
       const rainHtml = spot.isRainy ? '<span class="sp-pin-rain">🌧</span>' : '';
 
       const icon = L.divIcon({
         className: 'sp-pin-icon',
         iconSize: [0, 0],
         iconAnchor: [0, 0],
-        html: `<div class="sp-pin-pill ${isSelected ? 'sp-pin-selected' : ''}" style="background:${bg};border-color:${border};">
+        html: `<div class="sp-pin-pill ${isSelected ? 'sp-pin-selected' : ''} ${!showLabel ? 'sp-pin-compact' : ''}" style="background:${bg};border-color:${border};">
           <span class="sp-pin-score" style="color:${scoreColor};">${spot.score}</span>
-          <span class="sp-pin-label" style="color:${labelColor};">${escapeHtml(spot.shortName)}</span>
+          ${labelHtml}
           ${rainHtml}
         </div>`,
       });
@@ -279,7 +291,7 @@ export function HotspotMap({
       });
       marker.addTo(markerLayer);
     }
-  }, [mapReady, hotspots, selectedHotspotId]);
+  }, [mapReady, hotspots, selectedHotspotId, zoomLevel]);
 
   // Update sampled live empty taxi dots on Canvas layer (60fps)
   useEffect(() => {

@@ -79,6 +79,10 @@ const LEAFLET_HTML = `<!DOCTYPE html>
     .sp-pin-pill.sp-pin-selected {
       transform: translate(-50%, -50%) scale(1.14);
     }
+    .sp-pin-pill.sp-pin-compact {
+      padding: 5px 7px;
+      gap: 3px;
+    }
     .sp-pin-score {
       font-size: 12px;
       font-weight: 900;
@@ -150,6 +154,7 @@ const LEAFLET_HTML = `<!DOCTYPE html>
       var taxiLayer = L.layerGroup().addTo(map);
       var driverLayer = L.layerGroup().addTo(map);
       var markerLayer = L.layerGroup().addTo(map);
+      var lastData = null;
 
       function esc(str) {
         return String(str)
@@ -161,6 +166,8 @@ const LEAFLET_HTML = `<!DOCTYPE html>
 
       window.__spUpdate = function (data) {
         if (!data) return;
+        lastData = data;
+        var currentZoom = map.getZoom();
 
         // 1. Heat circles & interactive hotspot pins
         heatLayer.clearLayers();
@@ -184,10 +191,14 @@ const LEAFLET_HTML = `<!DOCTYPE html>
             interactive: false
           }).addTo(heatLayer);
 
+          var showLabel = isSelected || currentZoom >= 13 || spot.level === 'surge';
           var bg = isSelected ? spot.color : 'rgba(13, 21, 38, 0.94)';
           var border = isSelected ? '#FFFFFF' : spot.color;
           var scoreColor = isSelected ? '#090D16' : spot.color;
           var labelColor = isSelected ? '#090D16' : '#F8FAFC';
+          var labelHtml = showLabel
+            ? '<span class="sp-pin-label" style="color:' + labelColor + ';">' + esc(spot.shortName) + '</span>'
+            : '';
           var rainHtml = spot.isRainy ? '<span class="sp-pin-rain">&#x1F327;</span>' : '';
 
           var icon = L.divIcon({
@@ -196,9 +207,10 @@ const LEAFLET_HTML = `<!DOCTYPE html>
             iconAnchor: [0, 0],
             html:
               '<div class="sp-pin-pill ' + (isSelected ? 'sp-pin-selected' : '') +
+              (!showLabel ? ' sp-pin-compact' : '') +
               '" style="background:' + bg + ';border-color:' + border + ';">' +
               '<span class="sp-pin-score" style="color:' + scoreColor + ';">' + spot.score + '</span>' +
-              '<span class="sp-pin-label" style="color:' + labelColor + ';">' + esc(spot.shortName) + '</span>' +
+              labelHtml +
               rainHtml + '</div>'
           });
 
@@ -248,6 +260,12 @@ const LEAFLET_HTML = `<!DOCTYPE html>
           }).addTo(driverLayer);
         }
       };
+
+      map.on('zoomend', function () {
+        if (lastData) {
+          window.__spUpdate(lastData);
+        }
+      });
 
       window.__spFlyTo = function (lat, lng, minZoom) {
         var targetZoom = Math.max(map.getZoom(), minZoom || 13);
