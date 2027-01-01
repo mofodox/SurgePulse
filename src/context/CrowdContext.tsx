@@ -9,13 +9,14 @@ import React, {
 import { Platform } from 'react-native';
 import * as Location from 'expo-location';
 import {
-  buildDynamicSurgeEvents,
+  buildScheduledCrowdWindows,
   SINGAPORE_HOTSPOTS,
 } from '../constants/singaporeHotspots';
 import { computeEnrichedHotspots } from '../services/crowdEngine';
 import {
   buildSimulatedWeather,
   fetchLtaMrtCrowd,
+  fetchLtaTrafficIncidents,
   fetchSingaporeTaxis,
   fetchSingaporeWeather,
   generateSimulatedTaxis,
@@ -31,6 +32,7 @@ import {
   EnrichedHotspot,
   LiveApiStatus,
   SurgeEvent,
+  TrafficIncident,
   WeatherAreaForecast,
 } from '../types/crowd';
 
@@ -38,6 +40,7 @@ interface CrowdContextValue {
   hotspots: EnrichedHotspot[];
   taxis: Coordinates[];
   weatherForecasts: WeatherAreaForecast[];
+  trafficIncidents: TrafficIncident[];
   events: SurgeEvent[];
   apiStatus: LiveApiStatus;
   settings: DriverSettings;
@@ -78,12 +81,14 @@ export function CrowdProvider({ children }: { children: React.ReactNode }) {
     () => buildSimulatedWeather().allForecasts
   );
   const [stationCrowd, setStationCrowd] = useState<Record<string, 'h' | 'm' | 'l'>>({});
+  const [trafficIncidents, setTrafficIncidents] = useState<TrafficIncident[]>([]);
   const [now, setNow] = useState<Date>(() => new Date());
 
   const [apiStatus, setApiStatus] = useState<LiveApiStatus>({
     taxiApi: 'loading',
     weatherApi: 'loading',
     ltaApi: 'unconfigured',
+    ltaTrafficApi: 'unconfigured',
     totalTaxisIslandwide: 2480,
     lastUpdatedAt: null,
     weatherValidPeriod: null,
@@ -171,10 +176,12 @@ export function CrowdProvider({ children }: { children: React.ReactNode }) {
       setForecastsByArea(simWeather.forecastsByArea);
       setAllForecasts(simWeather.allForecasts);
       setStationCrowd({});
+      setTrafficIncidents([]);
       setApiStatus({
         taxiApi: 'disabled',
         weatherApi: 'disabled',
         ltaApi: 'disabled',
+        ltaTrafficApi: 'disabled',
         totalTaxisIslandwide: 2480,
         lastUpdatedAt: currentNow.getTime(),
         weatherValidPeriod: simWeather.validPeriod,
@@ -183,20 +190,23 @@ export function CrowdProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const [taxiRes, weatherRes, ltaRes] = await Promise.all([
+    const [taxiRes, weatherRes, ltaRes, trafficRes] = await Promise.all([
       fetchSingaporeTaxis(),
       fetchSingaporeWeather(),
       fetchLtaMrtCrowd(),
+      fetchLtaTrafficIncidents(),
     ]);
 
     setTaxis(taxiRes.taxis);
     setForecastsByArea(weatherRes.forecastsByArea);
     setAllForecasts(weatherRes.allForecasts);
     setStationCrowd(ltaRes.stationCrowd);
+    setTrafficIncidents(trafficRes.incidents);
     setApiStatus({
       taxiApi: taxiRes.status,
       weatherApi: weatherRes.status,
       ltaApi: ltaRes.status,
+      ltaTrafficApi: trafficRes.status,
       totalTaxisIslandwide: taxiRes.totalCount,
       lastUpdatedAt: currentNow.getTime(),
       weatherValidPeriod: weatherRes.validPeriod,
@@ -230,7 +240,7 @@ export function CrowdProvider({ children }: { children: React.ReactNode }) {
   const locationSource: 'gps' | 'simulated' =
     settings.useLiveGps && gpsLocation ? 'gps' : 'simulated';
 
-  const events = useMemo(() => buildDynamicSurgeEvents(now), [now]);
+  const events = useMemo(() => buildScheduledCrowdWindows(now), [now]);
 
   const hotspots = useMemo(
     () =>
@@ -260,6 +270,7 @@ export function CrowdProvider({ children }: { children: React.ReactNode }) {
       hotspots,
       taxis,
       weatherForecasts: allForecasts,
+      trafficIncidents,
       events,
       apiStatus,
       settings,
@@ -276,6 +287,7 @@ export function CrowdProvider({ children }: { children: React.ReactNode }) {
       hotspots,
       taxis,
       allForecasts,
+      trafficIncidents,
       events,
       apiStatus,
       settings,

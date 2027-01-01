@@ -63,9 +63,11 @@ export function computeEnrichedHotspots(params: ComputeParams): EnrichedHotspot[
     now,
   } = params;
 
-  const hour = now.getHours();
+  // Evaluate hour & weekday/weekend in Singapore Time (UTC+8)
+  const sgtDate = new Date(now.getTime() + 8 * 60 * 60_000);
+  const hour = sgtDate.getUTCHours();
   const nextHour = (hour + 1) % 24;
-  const day = now.getDay();
+  const day = sgtDate.getUTCDay();
   const isWeekend = day === 0 || day === 6 || (day === 5 && hour >= 18);
 
   return hotspots
@@ -108,9 +110,9 @@ export function computeEnrichedHotspots(params: ComputeParams): EnrichedHotspot[
         }
       }
 
-      // 4. Upcoming surge events at this hotspot
+      // 4. Active or imminent Singapore crowd window at this hotspot
       const matchingEvent = events.find(
-        (e) => e.hotspotId === spot.id && e.minutesToPeak <= 65
+        (e) => e.hotspotId === spot.id && (e.isActiveNow || e.minutesToPeak <= 45)
       );
 
       // Composite score calculation
@@ -147,11 +149,15 @@ export function computeEnrichedHotspots(params: ComputeParams): EnrichedHotspot[
         score += 4;
       }
 
-      // Event dispersal boost
+      // Scheduled Singapore crowd window boost (only when active now or starting within 45 mins)
       if (matchingEvent) {
-        const eventBoost = matchingEvent.minutesToPeak <= 35 ? 18 : 11;
+        const eventBoost = matchingEvent.isActiveNow ? 14 : 10;
         score += eventBoost;
-        reasons.push(`${matchingEvent.title} in ${matchingEvent.minutesToPeak}m`);
+        reasons.push(
+          matchingEvent.isActiveNow
+            ? `${matchingEvent.title} (Active now)`
+            : `${matchingEvent.title} in ${matchingEvent.minutesToPeak}m`
+        );
       }
 
       // Clamp 12..99

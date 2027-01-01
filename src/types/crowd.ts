@@ -52,9 +52,18 @@ export interface LiveApiStatus {
   taxiApi: 'live' | 'fallback' | 'loading' | 'disabled';
   weatherApi: 'live' | 'fallback' | 'loading' | 'disabled';
   ltaApi: 'live' | 'closed' | 'unconfigured' | 'fallback' | 'disabled';
+  ltaTrafficApi: 'live' | 'unconfigured' | 'fallback' | 'disabled';
   totalTaxisIslandwide: number;
   lastUpdatedAt: number | null;
   weatherValidPeriod: string | null;
+}
+
+export interface TrafficIncident {
+  id: string;
+  type: string;
+  message: string;
+  latitude: number;
+  longitude: number;
 }
 
 export interface SurgeEvent {
@@ -62,11 +71,10 @@ export interface SurgeEvent {
   title: string;
   venue: string;
   hotspotId: string;
-  category: 'concert' | 'exhibition' | 'cruise' | 'flight_wave' | 'sports';
-  expectedCrowd: number;
-  startsAtOffsetMins: number; // relative to app session / dynamic schedule
-  dispersalTimeLabel: string;
+  category: 'show' | 'flight_wave' | 'rush' | 'nightlife' | 'supper' | 'attraction';
+  timeWindowLabel: string;
   minutesToPeak: number;
+  isActiveNow: boolean;
   surgeEstimate: string;
   tip: string;
 }

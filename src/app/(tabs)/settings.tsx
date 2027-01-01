@@ -143,6 +143,30 @@ export default function SettingsScreen() {
                 </Text>
               </View>
             </View>
+
+            <View style={styles.feedRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.feedName}>LTA DataMall Live Traffic Incidents</Text>
+                <Text style={styles.feedSub}>
+                  Real-time accidents, breakdowns & roadworks
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.statusBadge,
+                  { borderColor: statusColor(apiStatus.ltaTrafficApi) },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.statusText,
+                    { color: statusColor(apiStatus.ltaTrafficApi) },
+                  ]}
+                >
+                  {statusLabel(apiStatus.ltaTrafficApi)}
+                </Text>
+              </View>
+            </View>
           </View>
         </View>
 

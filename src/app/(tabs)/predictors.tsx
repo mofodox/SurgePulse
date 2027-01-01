@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -11,18 +11,61 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../constants/theme';
 import { useCrowd } from '../../context/CrowdContext';
+import { haversineKm } from '../../services/crowdEngine';
 import { navigateToSpot } from '../../services/navigation';
+
+function getIncidentStyle(type: string): {
+  color: string;
+  softBg: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  priority: number;
+} {
+  const lower = type.toLowerCase();
+  if (lower.includes('accident') || lower.includes('road block') || lower.includes('heavy')) {
+    return {
+      color: COLORS.surge,
+      softBg: COLORS.surgeSoft,
+      icon: 'warning',
+      priority: 1,
+    };
+  }
+  if (lower.includes('breakdown') || lower.includes('obstacle') || lower.includes('unattended')) {
+    return {
+      color: COLORS.high,
+      softBg: COLORS.highSoft,
+      icon: 'car-outline',
+      priority: 2,
+    };
+  }
+  return {
+    color: COLORS.moderate,
+    softBg: COLORS.moderateSoft,
+    icon: 'construct-outline',
+    priority: 3,
+  };
+}
+
+function formatCountdown(minutes: number): string {
+  if (minutes < 60) return `in ${minutes}m`;
+  const hrs = Math.floor(minutes / 60);
+  const rem = minutes % 60;
+  return rem > 0 ? `in ${hrs}h ${rem}m` : `in ${hrs}h`;
+}
 
 export default function PredictorsScreen() {
   const {
     hotspots,
     weatherForecasts,
+    trafficIncidents,
     events,
     apiStatus,
     settings,
+    userLocation,
     isRefreshing,
     refreshData,
   } = useCrowd();
+
+  const [showAllIncidents, setShowAllIncidents] = useState(false);
 
   const rainyAreas = useMemo(
     () =>
@@ -32,6 +75,21 @@ export default function PredictorsScreen() {
     [weatherForecasts]
   );
 
+  const sortedIncidents = useMemo(() => {
+    return trafficIncidents
+      .map((inc) => ({
+        ...inc,
+        distanceKm: Number(haversineKm(userLocation, inc).toFixed(1)),
+        meta: getIncidentStyle(inc.type),
+      }))
+      .sort((a, b) => {
+        if (a.meta.priority !== b.meta.priority) {
+          return a.meta.priority - b.meta.priority;
+        }
+        return a.distanceKm - b.distanceKm;
+      });
+  }, [trafficIncidents, userLocation]);
+
   const hotspotById = useMemo(() => {
     const map: Record<string, (typeof hotspots)[number]> = {};
     for (const h of hotspots) {
@@ -40,16 +98,22 @@ export default function PredictorsScreen() {
     return map;
   }, [hotspots]);
 
-  const categoryIcon = (cat: string) => {
+  const categoryIcon = (cat: string): keyof typeof Ionicons.glyphMap => {
     switch (cat) {
-      case 'concert':
-        return 'musical-notes';
+      case 'show':
+        return 'sparkles';
       case 'flight_wave':
         return 'airplane';
-      case 'cruise':
-        return 'boat';
+      case 'rush':
+        return 'briefcase';
+      case 'nightlife':
+        return 'wine';
+      case 'supper':
+        return 'restaurant';
+      case 'attraction':
+        return 'paw';
       default:
-        return 'calendar';
+        return 'time';
     }
   };
 
@@ -59,7 +123,7 @@ export default function PredictorsScreen() {
         <View>
           <Text style={styles.title}>Surge Predictors</Text>
           <Text style={styles.subtitle}>
-            Live NEA rain alerts & upcoming crowd dispersals
+            Live NEA rain, SG daily crowd windows & LTA road alerts
           </Text>
         </View>
       </View>
@@ -74,7 +138,7 @@ export default function PredictorsScreen() {
           />
         }
       >
-        {/* Section 1: Rain Surge Alerts */}
+        {/* Section 1: Live NEA Rain Surge Zones */}
         <View style={styles.section}>
           <View style={styles.sectionHead}>
             <View style={styles.sectionTitleRow}>
@@ -90,7 +154,7 @@ export default function PredictorsScreen() {
             <View style={styles.calmCard}>
               <Ionicons name="sunny-outline" size={20} color={COLORS.moderate} />
               <Text style={styles.calmText}>
-                Skies are clear across Singapore right now — watch events & airport waves below.
+                Skies are clear across Singapore right now — watch live road alerts & upcoming crowd windows below.
               </Text>
             </View>
           ) : (
@@ -144,76 +208,202 @@ export default function PredictorsScreen() {
           )}
         </View>
 
-        {/* Section 2: Upcoming Event & Flight Dispersals */}
+        {/* Section 2: Clock-Accurate Singapore Daily Crowd Windows */}
         <View style={styles.section}>
           <View style={styles.sectionHead}>
             <View style={styles.sectionTitleRow}>
-              <Ionicons name="flash" size={18} color={COLORS.high} />
-              <Text style={styles.sectionTitle}>Upcoming Crowd Dispersals</Text>
+              <Ionicons name="time" size={18} color={COLORS.high} />
+              <Text style={styles.sectionTitle}>SG Daily Crowd Windows</Text>
             </View>
-            <Text style={styles.metaTag}>Next 2 hrs</Text>
+            <Text style={styles.metaTag}>Active & next 4 hrs (SGT)</Text>
           </View>
 
-          <View style={styles.cardStack}>
-            {events.map((evt) => {
-              const spot = hotspotById[evt.hotspotId];
-              return (
-                <View key={evt.id} style={styles.eventCard}>
-                  <View style={styles.eventTop}>
-                    <View style={styles.eventIconBox}>
-                      <Ionicons
-                        name={categoryIcon(evt.category)}
-                        size={18}
-                        color={COLORS.high}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.eventTitle}>{evt.title}</Text>
-                      <Text style={styles.eventVenue}>
-                        {evt.venue} • ~{evt.expectedCrowd.toLocaleString()} pax
-                      </Text>
-                    </View>
-                    <View style={styles.countdownBadge}>
-                      <Text style={styles.countdownText}>
-                        in {evt.minutesToPeak}m
-                      </Text>
-                      <Text style={styles.countdownSub}>
-                        {evt.dispersalTimeLabel}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <Text style={styles.eventTip}>💡 {evt.tip}</Text>
-
-                  <View style={styles.eventFoot}>
-                    <View style={styles.surgeChip}>
-                      <Text style={styles.surgeChipText}>
-                        Est. Surge: {evt.surgeEstimate}
-                      </Text>
-                    </View>
-                    {spot && (
-                      <Pressable
-                        onPress={() =>
-                          navigateToSpot(
-                            spot.latitude,
-                            spot.longitude,
-                            spot.name,
-                            settings.preferredNavApp
-                          )
-                        }
-                        style={styles.goSmallBtn}
+          {events.length === 0 ? (
+            <View style={styles.calmCard}>
+              <Ionicons name="moon-outline" size={20} color={COLORS.accent} />
+              <Text style={styles.calmText}>
+                Quiet off-peak window right now — check Changi Airport & 24h supper hotspots on the Radar Map.
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.cardStack}>
+              {events.map((evt) => {
+                const spot = hotspotById[evt.hotspotId];
+                return (
+                  <View
+                    key={evt.id}
+                    style={[
+                      styles.eventCard,
+                      evt.isActiveNow && {
+                        borderColor: 'rgba(16, 185, 129, 0.55)',
+                      },
+                    ]}
+                  >
+                    <View style={styles.eventTop}>
+                      <View
+                        style={[
+                          styles.eventIconBox,
+                          evt.isActiveNow && {
+                            backgroundColor: 'rgba(16, 185, 129, 0.18)',
+                          },
+                        ]}
                       >
-                        <Ionicons name="navigate" size={13} color="#052E16" />
-                        <Text style={styles.goSmallText}>
-                          Stage ({spot.etaMinutes}m)
+                        <Ionicons
+                          name={categoryIcon(evt.category)}
+                          size={18}
+                          color={evt.isActiveNow ? COLORS.primary : COLORS.high}
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.eventTitle}>{evt.title}</Text>
+                        <Text style={styles.eventVenue}>
+                          {evt.venue} • {evt.timeWindowLabel}
                         </Text>
-                      </Pressable>
-                    )}
+                      </View>
+                      <View
+                        style={[
+                          styles.countdownBadge,
+                          evt.isActiveNow && {
+                            backgroundColor: 'rgba(16, 185, 129, 0.18)',
+                            borderColor: 'rgba(16, 185, 129, 0.55)',
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.countdownText,
+                            evt.isActiveNow && { color: COLORS.primary },
+                          ]}
+                        >
+                          {evt.isActiveNow
+                            ? 'ACTIVE'
+                            : formatCountdown(evt.minutesToPeak)}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <Text style={styles.eventTip}>💡 {evt.tip}</Text>
+
+                    <View style={styles.eventFoot}>
+                      <View style={styles.surgeChip}>
+                        <Text style={styles.surgeChipText}>
+                          Est. Surge: {evt.surgeEstimate}
+                        </Text>
+                      </View>
+                      {spot && (
+                        <Pressable
+                          onPress={() =>
+                            navigateToSpot(
+                              spot.latitude,
+                              spot.longitude,
+                              spot.name,
+                              settings.preferredNavApp
+                            )
+                          }
+                          style={styles.goSmallBtn}
+                        >
+                          <Ionicons name="navigate" size={13} color="#052E16" />
+                          <Text style={styles.goSmallText}>
+                            Stage ({spot.etaMinutes}m)
+                          </Text>
+                        </Pressable>
+                      )}
+                    </View>
                   </View>
-                </View>
-              );
-            })}
+                );
+              })}
+            </View>
+          )}
+        </View>
+
+        {/* Section 3: Live LTA Traffic Incidents */}
+        <View style={styles.section}>
+          <View style={styles.sectionHead}>
+            <View style={styles.sectionTitleRow}>
+              <Ionicons name="warning" size={18} color={COLORS.surge} />
+              <Text style={styles.sectionTitle}>Live LTA Traffic Incidents</Text>
+            </View>
+            <Text style={styles.metaTag}>
+              {apiStatus.ltaTrafficApi === 'live'
+                ? `${sortedIncidents.length} active`
+                : apiStatus.ltaTrafficApi === 'unconfigured'
+                  ? 'Standby'
+                  : 'Reconnecting'}
+            </Text>
           </View>
+
+          {sortedIncidents.length === 0 ? (
+            <View style={styles.calmCard}>
+              <Ionicons name="checkmark-circle-outline" size={20} color={COLORS.primary} />
+              <Text style={styles.calmText}>
+                {apiStatus.ltaTrafficApi === 'live'
+                  ? 'Roads are clear across Singapore — no active LTA traffic incidents reported right now.'
+                  : 'Waiting for live LTA DataMall traffic incident feed.'}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.cardStack}>
+              {(showAllIncidents
+                ? sortedIncidents
+                : sortedIncidents.slice(0, 3)
+              ).map((inc) => (
+                <View key={inc.id} style={styles.incidentCard}>
+                  <View style={styles.incidentTop}>
+                    <View
+                      style={[
+                        styles.incidentTypePill,
+                        {
+                          backgroundColor: inc.meta.softBg,
+                          borderColor: inc.meta.color,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name={inc.meta.icon}
+                        size={12}
+                        color={inc.meta.color}
+                      />
+                      <Text
+                        style={[
+                          styles.incidentTypeText,
+                          { color: inc.meta.color },
+                        ]}
+                      >
+                        {inc.type}
+                      </Text>
+                    </View>
+                    <Text style={styles.incidentDist}>
+                      {inc.distanceKm} km away
+                    </Text>
+                  </View>
+                  <Text style={styles.incidentMsg}>{inc.message}</Text>
+                </View>
+              ))}
+
+              {sortedIncidents.length > 3 && (
+                <Pressable
+                  onPress={() => setShowAllIncidents((prev) => !prev)}
+                  style={({ pressed }) => [
+                    styles.expandBtn,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <Text style={styles.expandBtnText}>
+                    {showAllIncidents
+                      ? 'Show fewer incidents'
+                      : `Show ${sortedIncidents.length - 3} more incident${
+                          sortedIncidents.length - 3 > 1 ? 's' : ''
+                        }`}
+                  </Text>
+                  <Ionicons
+                    name={showAllIncidents ? 'chevron-up' : 'chevron-down'}
+                    size={15}
+                    color={COLORS.accent}
+                  />
+                </Pressable>
+              )}
+            </View>
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -327,6 +517,59 @@ const styles = StyleSheet.create({
   cardStack: {
     gap: 10,
   },
+  incidentCard: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 14,
+    padding: 12,
+    gap: 7,
+  },
+  incidentTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  incidentTypePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  incidentTypeText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  incidentDist: {
+    color: COLORS.accent,
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  incidentMsg: {
+    color: COLORS.text,
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
+  expandBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingVertical: 10,
+  },
+  expandBtnText: {
+    color: COLORS.accent,
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
   eventCard: {
     backgroundColor: COLORS.surface,
     borderWidth: 1,
@@ -359,7 +602,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   countdownBadge: {
-    alignItems: 'flex-end',
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: COLORS.surgeSoft,
     borderWidth: 1,
     borderColor: 'rgba(239, 68, 68, 0.45)',
@@ -369,13 +613,8 @@ const styles = StyleSheet.create({
   },
   countdownText: {
     color: COLORS.surge,
-    fontSize: 12.5,
+    fontSize: 11.5,
     fontWeight: '900',
-  },
-  countdownSub: {
-    color: COLORS.textSecondary,
-    fontSize: 10,
-    fontWeight: '600',
   },
   eventTip: {
     color: COLORS.textSecondary,

@@ -773,94 +773,333 @@ export const SINGAPORE_HOTSPOTS: HotspotBase[] = [
   },
 ];
 
-export function buildDynamicSurgeEvents(now: Date): SurgeEvent[] {
-  const formatTime = (addMins: number) => {
-    const t = new Date(now.getTime() + addMins * 60_000);
-    return t.toLocaleTimeString('en-SG', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    });
-  };
+interface RecurringWindowTemplate {
+  id: string;
+  title: string;
+  venue: string;
+  hotspotId: string;
+  category: SurgeEvent['category'];
+  /** 0 = Sun, 1 = Mon, ..., 6 = Sat (in Singapore time UTC+8) */
+  days: number[];
+  /** Start time in minutes since midnight SGT (0..1439) */
+  startMin: number;
+  /** End time in minutes since midnight SGT (0..1439; > startMin within same day) */
+  endMin: number;
+  surgeEstimate: string;
+  tip: string;
+}
 
-  return [
-    {
-      id: 'evt-stadium',
-      title: 'Indoor Stadium Concert Dispersal',
-      venue: 'Singapore Sports Hub / Kallang',
-      hotspotId: 'sports-hub',
-      category: 'concert',
-      expectedCrowd: 12000,
-      startsAtOffsetMins: 28,
-      dispersalTimeLabel: formatTime(28),
-      minutesToPeak: 28,
-      surgeEstimate: '1.9x – 2.6x',
-      tip: 'Stage near Stadium Walk or Mountbatten Rd 15 mins early to avoid jam.',
-    },
-    {
-      id: 'evt-changi-wave',
-      title: 'T3 & T1 Long-Haul Arrival Wave (14 Flights)',
-      venue: 'Changi Airport Terminals 1 & 3',
-      hotspotId: 'changi-t3',
-      category: 'flight_wave',
-      expectedCrowd: 3800,
-      startsAtOffsetMins: 18,
-      dispersalTimeLabel: formatTime(18),
-      minutesToPeak: 18,
-      surgeEstimate: '1.6x – 2.1x',
-      tip: 'Check T3 B1 Arrival first; fast turnaround on Airport Blvd.',
-    },
-    {
-      id: 'evt-expo',
-      title: 'Consumer Tech & Travel Fair Closing',
-      venue: 'Singapore Expo Halls 4–6',
-      hotspotId: 'sg-expo',
-      category: 'exhibition',
-      expectedCrowd: 8500,
-      startsAtOffsetMins: 52,
-      dispersalTimeLabel: formatTime(52),
-      minutesToPeak: 52,
-      surgeEstimate: '1.5x – 2.0x',
-      tip: 'Pick up at Hall 6 Driveway or Upper Changi MRT exit.',
-    },
-    {
-      id: 'evt-mbs-show',
-      title: 'Spectra Light Show & Theatre Crowd',
-      venue: 'Marina Bay Sands / Event Plaza',
-      hotspotId: 'mbs',
-      category: 'concert',
-      expectedCrowd: 5200,
-      startsAtOffsetMins: 40,
-      dispersalTimeLabel: formatTime(40),
-      minutesToPeak: 40,
-      surgeEstimate: '1.7x – 2.2x',
-      tip: 'Tower 3 driveway fills fast; Bayfront Ave taxi bay clears quicker.',
-    },
-    {
-      id: 'evt-suntec',
-      title: 'Regional Summit Evening Networking Exit',
-      venue: 'Suntec Convention Centre',
-      hotspotId: 'suntec',
-      category: 'exhibition',
-      expectedCrowd: 4100,
-      startsAtOffsetMins: 75,
-      dispersalTimeLabel: formatTime(75),
-      minutesToPeak: 75,
-      surgeEstimate: '1.4x – 1.8x',
-      tip: 'High corporate rides heading to Orchard, Sentosa, and Changi.',
-    },
-    {
-      id: 'evt-cruise',
-      title: 'Royal Caribbean Passenger Disembarkation',
-      venue: 'Marina Bay Cruise Centre',
-      hotspotId: 'mbcc',
-      category: 'cruise',
-      expectedCrowd: 4500,
-      startsAtOffsetMins: 110,
-      dispersalTimeLabel: formatTime(110),
-      minutesToPeak: 110,
-      surgeEstimate: '1.8x – 2.4x',
-      tip: 'Long high-fare rides to Changi Airport & heartlands (luggage space needed).',
-    },
-  ];
+const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+const WEEKDAYS = [1, 2, 3, 4, 5];
+const WEEKENDS = [0, 6];
+const FRI_SAT = [5, 6];
+const SAT_SUN = [0, 6];
+
+const SG_DAILY_WINDOWS: RecurringWindowTemplate[] = [
+  // Late-night / Early-morning (00:00 – 03:30)
+  {
+    id: 'win-cq-late',
+    title: 'Clarke Quay & Boat Quay Club Closing Wave',
+    venue: 'Clarke Quay / Singapore River',
+    hotspotId: 'clarke-quay',
+    category: 'nightlife',
+    days: SAT_SUN,
+    startMin: 0,
+    endMin: 180, // 12:00 AM – 3:00 AM (Fri/Sat night rolling into Sat/Sun AM)
+    surgeEstimate: '1.8x – 2.5x',
+    tip: 'Stage along River Valley Rd or Central Mall taxi bay for instant high-surge pings.',
+  },
+  {
+    id: 'win-supper-late',
+    title: 'Geylang & Mustafa 24h Late Supper Wave',
+    venue: 'Geylang Lor 9–29 & Little India',
+    hotspotId: 'geylang-supper',
+    category: 'supper',
+    days: ALL_DAYS,
+    startMin: 0,
+    endMin: 165, // 12:00 AM – 2:45 AM
+    surgeEstimate: '1.4x – 1.9x',
+    tip: 'Consistent late-night rides from Geylang Lor 11–21 and Syed Alwi Rd (Mustafa).',
+  },
+  {
+    id: 'win-changi-redeye',
+    title: 'Changi T1 & T3 Red-Eye & Early Arrival Wave',
+    venue: 'Changi Airport Terminals 1 & 3',
+    hotspotId: 'changi-t3',
+    category: 'flight_wave',
+    days: ALL_DAYS,
+    startMin: 300,
+    endMin: 525, // 5:00 AM – 8:45 AM
+    surgeEstimate: '1.5x – 2.0x',
+    tip: 'Heavy European & Australian arrivals; check T3 B1 and T1 Arrival doors 1–4.',
+  },
+  // Morning Peak (06:30 – 09:30)
+  {
+    id: 'win-ciq-am',
+    title: 'Woodlands & Tuas Morning Commuter Rush',
+    venue: 'Woodlands CIQ / Causeway',
+    hotspotId: 'woodlands-ciq',
+    category: 'rush',
+    days: WEEKDAYS,
+    startMin: 390,
+    endMin: 510, // 6:30 AM – 8:30 AM
+    surgeEstimate: '1.5x – 2.0x',
+    tip: 'Cross-border workers heading to industrial estates & CBD; fast pings near Marsiling.',
+  },
+  {
+    id: 'win-cbd-am',
+    title: 'CBD & Raffles Place Morning Office Peak',
+    venue: 'Raffles Place / MBFC / Tanjong Pagar',
+    hotspotId: 'raffles-mbfc',
+    category: 'rush',
+    days: WEEKDAYS,
+    startMin: 450,
+    endMin: 570, // 7:30 AM – 9:30 AM
+    surgeEstimate: '1.6x – 2.2x',
+    tip: 'Heartland-to-CBD drop-offs followed by short high-surge CBD hops.',
+  },
+  // Midday & Afternoon
+  {
+    id: 'win-cbd-lunch',
+    title: 'CBD & Tanjong Pagar Lunch Peak',
+    venue: 'Tanjong Pagar / MBFC / Orchard',
+    hotspotId: 'tanjong-pagar',
+    category: 'rush',
+    days: WEEKDAYS,
+    startMin: 720,
+    endMin: 840, // 12:00 PM – 2:00 PM
+    surgeEstimate: '1.2x – 1.5x',
+    tip: 'Quick corporate lunch rides between CBD, Bugis, and Orchard.',
+  },
+  {
+    id: 'win-changi-pm',
+    title: 'Changi T1 & T3 Afternoon Long-Haul Arrivals',
+    venue: 'Changi Airport Terminals 1, 2 & 3',
+    hotspotId: 'changi-t1',
+    category: 'flight_wave',
+    days: ALL_DAYS,
+    startMin: 840,
+    endMin: 990, // 2:00 PM – 4:30 PM
+    surgeEstimate: '1.4x – 1.8x',
+    tip: 'Steady regional & long-haul landings heading into city hotels.',
+  },
+  {
+    id: 'win-zoo-pm',
+    title: 'Singapore Zoo & Bird Paradise Closing Wave',
+    venue: 'Mandai Wildlife Reserve',
+    hotspotId: 'mandai-zoo',
+    category: 'attraction',
+    days: WEEKENDS,
+    startMin: 990,
+    endMin: 1110, // 4:30 PM – 6:30 PM
+    surgeEstimate: '1.6x – 2.1x',
+    tip: 'High-fare family rides (~S$24–42) back to city hotels & heartlands.',
+  },
+  // Evening Peak & Daily Singapore Shows
+  {
+    id: 'win-cbd-pm',
+    title: 'CBD, MBFC & One-North Evening Knock-Off Rush',
+    venue: 'Raffles Place / MBFC / One-North',
+    hotspotId: 'raffles-mbfc',
+    category: 'rush',
+    days: WEEKDAYS,
+    startMin: 1050,
+    endMin: 1185, // 5:30 PM – 7:45 PM
+    surgeEstimate: '1.8x – 2.4x',
+    tip: 'Strongest weekday surge window; stage near MBFC Tower 2 or Wallich St.',
+  },
+  {
+    id: 'win-wings-1',
+    title: 'Sentosa Wings of Time & Beach Crowd Exit (Show 1)',
+    venue: 'VivoCity / HarbourFront / Sentosa',
+    hotspotId: 'vivocity-sentosa',
+    category: 'show',
+    days: ALL_DAYS,
+    startMin: 1180,
+    endMin: 1225, // 7:40 PM – 8:25 PM
+    surgeEstimate: '1.5x – 1.9x',
+    tip: 'First show ends ~8:00 PM; strong tourist rides at VivoCity Lobby F & Sentosa Gateway.',
+  },
+  {
+    id: 'win-gbtb-1',
+    title: 'Gardens by the Bay — Garden Rhapsody Exit (7:45 PM)',
+    venue: 'Gardens by the Bay (Supertree Grove)',
+    hotspotId: 'gardens-bay',
+    category: 'show',
+    days: ALL_DAYS,
+    startMin: 1185,
+    endMin: 1230, // 7:45 PM – 8:30 PM
+    surgeEstimate: '1.5x – 2.0x',
+    tip: 'Show ends 8:00 PM; stage at Main Entrance Arrival Bay before crowd streams out.',
+  },
+  {
+    id: 'win-mbs-1',
+    title: 'Marina Bay Sands — Spectra Light Show Exit (8:00 PM)',
+    venue: 'Marina Bay Sands Event Plaza',
+    hotspotId: 'mbs',
+    category: 'show',
+    days: ALL_DAYS,
+    startMin: 1200,
+    endMin: 1245, // 8:00 PM – 8:45 PM
+    surgeEstimate: '1.6x – 2.1x',
+    tip: 'Tower 3 driveway fills fast; Bayfront Ave taxi bay clears quicker.',
+  },
+  {
+    id: 'win-gbtb-2',
+    title: 'Gardens by the Bay — Garden Rhapsody Exit (8:45 PM)',
+    venue: 'Gardens by the Bay (Supertree Grove)',
+    hotspotId: 'gardens-bay',
+    category: 'show',
+    days: ALL_DAYS,
+    startMin: 1245,
+    endMin: 1290, // 8:45 PM – 9:30 PM
+    surgeEstimate: '1.6x – 2.1x',
+    tip: 'Second nightly show ends 9:00 PM; high hotel-bound tourist demand.',
+  },
+  {
+    id: 'win-mbs-2',
+    title: 'Marina Bay Sands — Spectra Light Show Exit (9:00 PM)',
+    venue: 'Marina Bay Sands Event Plaza',
+    hotspotId: 'mbs',
+    category: 'show',
+    days: ALL_DAYS,
+    startMin: 1260,
+    endMin: 1305, // 9:00 PM – 9:45 PM
+    surgeEstimate: '1.7x – 2.2x',
+    tip: 'Combines Spectra exit + MBS Theatre & Shoppes dinner crowd.',
+  },
+  {
+    id: 'win-mbs-3',
+    title: 'Marina Bay Sands — Weekend Spectra Finale (10:00 PM)',
+    venue: 'Marina Bay Sands Event Plaza',
+    hotspotId: 'mbs',
+    category: 'show',
+    days: FRI_SAT,
+    startMin: 1320,
+    endMin: 1365, // 10:00 PM – 10:45 PM (Fri & Sat only)
+    surgeEstimate: '1.8x – 2.3x',
+    tip: 'Fri/Sat 10 PM finale + mall closing rush — instant pings at Tower 3.',
+  },
+  {
+    id: 'win-changi-night',
+    title: 'Changi T3 & T1 Late-Night Arrival Wave',
+    venue: 'Changi Airport Terminals 1, 2 & 3',
+    hotspotId: 'changi-t3',
+    category: 'flight_wave',
+    days: ALL_DAYS,
+    startMin: 1260,
+    endMin: 1425, // 9:00 PM – 11:45 PM
+    surgeEstimate: '1.6x – 2.2x',
+    tip: 'Peak evening arrivals right as MRT frequency drops; high airport-to-city fares.',
+  },
+  {
+    id: 'win-nightsafari',
+    title: 'Night Safari Closing Exit Wave',
+    venue: 'Mandai Wildlife Reserve',
+    hotspotId: 'mandai-zoo',
+    category: 'attraction',
+    days: ALL_DAYS,
+    startMin: 1290,
+    endMin: 1410, // 9:30 PM – 11:30 PM
+    surgeEstimate: '1.7x – 2.3x',
+    tip: 'Tourists stranded far from MRT — high fares (~S$26–42) back to Orchard/Marina Bay.',
+  },
+  {
+    id: 'win-cq-evening',
+    title: 'Clarke Quay, Boat Quay & Dempsey Nightlife Wave',
+    venue: 'Clarke Quay / Dempsey Hill',
+    hotspotId: 'clarke-quay',
+    category: 'nightlife',
+    days: FRI_SAT,
+    startMin: 1350,
+    endMin: 1439, // 10:30 PM – 11:59 PM
+    surgeEstimate: '1.7x – 2.3x',
+    tip: 'Pre-midnight dinner & bar crowd heading out; continues past midnight into club wave.',
+  },
+];
+
+function formatSgtMinutes(totalMins: number): string {
+  const normalized = ((totalMins % 1440) + 1440) % 1440;
+  const h24 = Math.floor(normalized / 60);
+  const m = normalized % 60;
+  const suffix = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+}
+
+/**
+ * Computes real clock-accurate Singapore daily show & peak crowd windows in SGT (UTC+8).
+ * Only returns windows that are ACTIVE NOW or starting within the next 4 hours.
+ */
+export function buildScheduledCrowdWindows(now: Date): SurgeEvent[] {
+  // Shift to Singapore Time (UTC+8) deterministically regardless of host timezone
+  const sgtMs = now.getTime() + 8 * 60 * 60_000;
+  const sgtDate = new Date(sgtMs);
+  const todayDay = sgtDate.getUTCDay();
+  const tomorrowDay = (todayDay + 1) % 7;
+  const nowMin = sgtDate.getUTCHours() * 60 + sgtDate.getUTCMinutes();
+
+  const horizonMins = 240; // Show active windows + upcoming within next 4 hours
+  const results: SurgeEvent[] = [];
+
+  for (const tpl of SG_DAILY_WINDOWS) {
+    // Check today's occurrence
+    if (tpl.days.includes(todayDay)) {
+      if (nowMin >= tpl.startMin && nowMin <= tpl.endMin) {
+        results.push({
+          id: tpl.id,
+          title: tpl.title,
+          venue: tpl.venue,
+          hotspotId: tpl.hotspotId,
+          category: tpl.category,
+          timeWindowLabel: `${formatSgtMinutes(tpl.startMin)} – ${formatSgtMinutes(tpl.endMin)}`,
+          minutesToPeak: 0,
+          isActiveNow: true,
+          surgeEstimate: tpl.surgeEstimate,
+          tip: tpl.tip,
+        });
+        continue;
+      }
+      const minsUntil = tpl.startMin - nowMin;
+      if (minsUntil > 0 && minsUntil <= horizonMins) {
+        results.push({
+          id: tpl.id,
+          title: tpl.title,
+          venue: tpl.venue,
+          hotspotId: tpl.hotspotId,
+          category: tpl.category,
+          timeWindowLabel: `${formatSgtMinutes(tpl.startMin)} – ${formatSgtMinutes(tpl.endMin)}`,
+          minutesToPeak: minsUntil,
+          isActiveNow: false,
+          surgeEstimate: tpl.surgeEstimate,
+          tip: tpl.tip,
+        });
+        continue;
+      }
+    }
+
+    // Check tomorrow early morning occurrence (when current time is late evening, e.g. 10 PM – 11:59 PM)
+    if (tpl.days.includes(tomorrowDay)) {
+      const minsUntilTomorrow = 1440 - nowMin + tpl.startMin;
+      if (minsUntilTomorrow > 0 && minsUntilTomorrow <= horizonMins) {
+        results.push({
+          id: `${tpl.id}-next`,
+          title: tpl.title,
+          venue: tpl.venue,
+          hotspotId: tpl.hotspotId,
+          category: tpl.category,
+          timeWindowLabel: `${formatSgtMinutes(tpl.startMin)} – ${formatSgtMinutes(tpl.endMin)}`,
+          minutesToPeak: minsUntilTomorrow,
+          isActiveNow: false,
+          surgeEstimate: tpl.surgeEstimate,
+          tip: tpl.tip,
+        });
+      }
+    }
+  }
+
+  return results.sort((a, b) => {
+    if (a.isActiveNow !== b.isActiveNow) return a.isActiveNow ? -1 : 1;
+    return a.minutesToPeak - b.minutesToPeak;
+  });
 }

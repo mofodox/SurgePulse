@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { Coordinates, WeatherAreaForecast } from '../types/crowd';
+import { Coordinates, TrafficIncident, WeatherAreaForecast } from '../types/crowd';
 
 export interface TaxiApiResult {
   status: 'live' | 'fallback';
@@ -18,6 +18,11 @@ export interface WeatherApiResult {
 export interface LtaCrowdApiResult {
   status: 'live' | 'closed' | 'unconfigured' | 'fallback';
   stationCrowd: Record<string, 'h' | 'm' | 'l'>;
+}
+
+export interface LtaTrafficApiResult {
+  status: 'live' | 'unconfigured' | 'fallback';
+  incidents: TrafficIncident[];
 }
 
 const FETCH_TIMEOUT_MS = 7000;
@@ -222,6 +227,81 @@ export async function fetchLtaMrtCrowd(): Promise<LtaCrowdApiResult> {
     status: hasActiveCrowd ? 'live' : anyHttpOk ? 'closed' : 'fallback',
     stationCrowd,
   };
+}
+
+/**
+ * Fetches live Singapore traffic incidents (accidents, breakdowns, heavy traffic, roadworks)
+ * from LTA DataMall automatically via server proxy on Web / hosted API, or direct on mobile dev.
+ */
+export async function fetchLtaTrafficIncidents(): Promise<LtaTrafficApiResult> {
+  const apiBaseUrl = (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  const fallbackClientKey = (process.env.EXPO_PUBLIC_LTA_API_KEY ?? '').trim();
+
+  if (Platform.OS === 'web' || apiBaseUrl.length > 0) {
+    const endpoint =
+      Platform.OS === 'web' ? '/api/lta-traffic' : `${apiBaseUrl}/api/lta-traffic`;
+    try {
+      const res = await fetchWithTimeout(endpoint, { method: 'GET' });
+      if (!res.ok) {
+        return { status: 'fallback', incidents: [] };
+      }
+      const json = (await res.json()) as {
+        status?: 'live' | 'unconfigured' | 'fallback';
+        incidents?: TrafficIncident[];
+      };
+      return {
+        status: json.status ?? 'fallback',
+        incidents: Array.isArray(json.incidents) ? json.incidents : [],
+      };
+    } catch {
+      return { status: 'fallback', incidents: [] };
+    }
+  }
+
+  if (!fallbackClientKey) {
+    return { status: 'unconfigured', incidents: [] };
+  }
+
+  try {
+    const res = await fetchWithTimeout(
+      'https://datamall2.mytransport.sg/ltaodataservice/TrafficIncidents',
+      {
+        headers: {
+          AccountKey: fallbackClientKey,
+          accept: 'application/json',
+        },
+      }
+    );
+    if (!res.ok) {
+      return { status: 'fallback', incidents: [] };
+    }
+    const json = (await res.json()) as {
+      value?: {
+        Type?: string;
+        Latitude?: number;
+        Longitude?: number;
+        Message?: string;
+      }[];
+    };
+    const incidents: TrafficIncident[] = (json?.value ?? [])
+      .filter(
+        (item) =>
+          typeof item.Latitude === 'number' &&
+          typeof item.Longitude === 'number' &&
+          typeof item.Message === 'string'
+      )
+      .map((item, idx) => ({
+        id: `inc-${idx}-${item.Latitude}-${item.Longitude}`,
+        type: item.Type ?? 'Misc.',
+        message: item.Message ?? '',
+        latitude: item.Latitude as number,
+        longitude: item.Longitude as number,
+      }));
+
+    return { status: 'live', incidents };
+  } catch {
+    return { status: 'fallback', incidents: [] };
+  }
 }
 
 export function buildSimulatedWeather(): WeatherApiResult {
