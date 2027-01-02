@@ -104,4 +104,5 @@ export interface DriverSettings {
   autoRefreshMinutes: number;
   useLiveGps: boolean;
   simulatedLocationId: string;
+  hasCompletedOnboarding: boolean;
 }

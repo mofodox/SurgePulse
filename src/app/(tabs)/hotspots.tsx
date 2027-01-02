@@ -15,7 +15,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { HotspotCard } from '../../components/HotspotCard';
 import { TabSkeleton } from '../../components/TabSkeleton';
 import { CATEGORY_LABELS, COLORS } from '../../constants/theme';
+import { TOUR_IDS } from '../../constants/tours';
 import { useCrowd } from '../../context/CrowdContext';
+import { useSpotlightTarget, useTabTour } from '../../hooks/useTabTour';
 
 type SortKey = 'score' | 'nearest' | 'smart';
 
@@ -54,6 +56,14 @@ export default function HotspotsListScreen() {
     return () => clearTimeout(timer);
   }, []);
 
+  const isInitialLoading = !ready || (isRefreshing && apiStatus.lastUpdatedAt === null);
+
+  const sortRef = useSpotlightTarget('hotspots-sort', { enabled: !isInitialLoading });
+  const filtersRef = useSpotlightTarget('hotspots-filters', { enabled: !isInitialLoading });
+  const firstCardRef = useSpotlightTarget('hotspots-first-card', { enabled: !isInitialLoading });
+
+  useTabTour(TOUR_IDS.hotspots, !isInitialLoading);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = hotspots.filter((spot) => {
@@ -85,8 +95,6 @@ export default function HotspotsListScreen() {
     setSelectedHotspotId(spotId);
     router.push('/');
   };
-
-  const isInitialLoading = !ready || (isRefreshing && apiStatus.lastUpdatedAt === null);
 
   if (isInitialLoading) {
     return <TabSkeleton variant="hotspots" />;
@@ -122,7 +130,7 @@ export default function HotspotsListScreen() {
           )}
         </View>
 
-        <View style={styles.sortRow}>
+        <View ref={sortRef} collapsable={false} style={styles.sortRow}>
           {(
             [
               { key: 'smart', label: 'Best Earning/ETA', icon: 'flash-outline' },
@@ -150,28 +158,30 @@ export default function HotspotsListScreen() {
           })}
         </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterRow}
-        >
-          {FILTER_KEYS.map((key) => {
-            const active = filter === key;
-            return (
-              <Pressable
-                key={key}
-                onPress={() => setFilter(key)}
-                style={[styles.filterChip, active && styles.filterChipActive]}
-              >
-                <Text
-                  style={[styles.filterText, active && styles.filterTextActive]}
+        <View ref={filtersRef} collapsable={false}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterRow}
+          >
+            {FILTER_KEYS.map((key) => {
+              const active = filter === key;
+              return (
+                <Pressable
+                  key={key}
+                  onPress={() => setFilter(key)}
+                  style={[styles.filterChip, active && styles.filterChipActive]}
                 >
-                  {CATEGORY_LABELS[key]}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+                  <Text
+                    style={[styles.filterText, active && styles.filterTextActive]}
+                  >
+                    {CATEGORY_LABELS[key]}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
       </View>
 
       {/* Ranked Hotspot Feed */}
@@ -190,12 +200,17 @@ export default function HotspotsListScreen() {
           />
         }
         renderItem={({ item, index }) => (
-          <HotspotCard
-            hotspot={item}
-            rank={index + 1}
-            preferredNavApp={settings.preferredNavApp}
-            onCardPress={handleOpenOnMap}
-          />
+          <View
+            ref={index === 0 ? firstCardRef : undefined}
+            collapsable={false}
+          >
+            <HotspotCard
+              hotspot={item}
+              rank={index + 1}
+              preferredNavApp={settings.preferredNavApp}
+              onCardPress={handleOpenOnMap}
+            />
+          </View>
         )}
         ListEmptyComponent={
           <View style={styles.emptyBox}>

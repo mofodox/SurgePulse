@@ -13,7 +13,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { DraggableHotspotSheet } from '../../components/DraggableHotspotSheet';
 import { HotspotMap } from '../../components/HotspotMap';
 import { COLORS, LEVEL_META } from '../../constants/theme';
+import { TOUR_IDS } from '../../constants/tours';
 import { useCrowd } from '../../context/CrowdContext';
+import { useSpotlightTarget, useTabTour } from '../../hooks/useTabTour';
 import { formatLastUpdated } from '../../services/crowdEngine';
 import logoSource from '../../../assets/logo-gradient-compressed.png';
 
@@ -31,6 +33,11 @@ export default function RadarMapScreen() {
   } = useCrowd();
 
   const [showTaxis, setShowTaxis] = useState(true);
+
+  const topSpotsRef = useSpotlightTarget('radar-top-spots');
+  const taxiToggleRef = useSpotlightTarget('radar-taxi-toggle');
+
+  useTabTour(TOUR_IDS.radar, true);
 
   const selectedHotspot = useMemo(
     () => hotspots.find((h) => h.id === selectedHotspotId) ?? hotspots[0],
@@ -103,23 +110,25 @@ export default function RadarMapScreen() {
         </View>
 
         <View style={styles.headerActions}>
-          <Pressable
-            onPress={() => setShowTaxis((v) => !v)}
-            style={[
-              styles.iconBtn,
-              showTaxis && {
-                borderColor: COLORS.moderate,
-                backgroundColor: COLORS.moderateSoft,
-              },
-            ]}
-            accessibilityLabel="Toggle nearby taxis"
-          >
-            <Ionicons
-              name="car-sport-outline"
-              size={18}
-              color={showTaxis ? COLORS.moderate : COLORS.textSecondary}
-            />
-          </Pressable>
+          <View ref={taxiToggleRef} collapsable={false}>
+            <Pressable
+              onPress={() => setShowTaxis((v) => !v)}
+              style={[
+                styles.iconBtn,
+                showTaxis && {
+                  borderColor: COLORS.moderate,
+                  backgroundColor: COLORS.moderateSoft,
+                },
+              ]}
+              accessibilityLabel="Toggle nearby taxis"
+            >
+              <Ionicons
+                name="car-sport-outline"
+                size={18}
+                color={showTaxis ? COLORS.moderate : COLORS.textSecondary}
+              />
+            </Pressable>
+          </View>
 
           <Pressable
             onPress={refreshData}
@@ -136,7 +145,7 @@ export default function RadarMapScreen() {
       </View>
 
       {/* Top 6 Hottest Spots Quick-Jump Strip */}
-      <View style={styles.quickStripWrap}>
+      <View ref={topSpotsRef} collapsable={false} style={styles.quickStripWrap}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -9,9 +9,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useTour } from 'guideway';
 import { TabSkeleton } from '../../components/TabSkeleton';
 import { COLORS } from '../../constants/theme';
+import { resetAllTabTours, TOUR_IDS } from '../../constants/tours';
 import { useCrowd } from '../../context/CrowdContext';
+import { useSpotlightTarget, useTabTour } from '../../hooks/useTabTour';
 import { formatLastUpdated } from '../../services/crowdEngine';
 
 export default function SettingsScreen() {
@@ -26,11 +29,36 @@ export default function SettingsScreen() {
   } = useCrowd();
 
   const [ready, setReady] = useState(false);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const tour = useTour();
 
   useEffect(() => {
     const timer = setTimeout(() => setReady(true), 120);
     return () => clearTimeout(timer);
   }, []);
+
+  const isLoading = !ready || (isRefreshing && apiStatus.lastUpdatedAt === null);
+
+  const feedsRef = useSpotlightTarget('sources-feeds', {
+    scrollRef,
+    enabled: !isLoading,
+  });
+  const gpsRefreshRef = useSpotlightTarget('sources-gps-refresh', {
+    scrollRef,
+    enabled: !isLoading,
+  });
+
+  useTabTour(TOUR_IDS.sources, !isLoading);
+
+  const handleReplayAllGuides = async () => {
+    await resetAllTabTours();
+    await updateSettings({ hasCompletedOnboarding: false });
+  };
+
+  const handleReplayTabTours = async () => {
+    await resetAllTabTours();
+    tour.start(TOUR_IDS.sources);
+  };
 
   const statusColor = (s: string) => {
     if (s === 'live') return COLORS.primary;
@@ -48,7 +76,7 @@ export default function SettingsScreen() {
     return 'LIVE';
   };
 
-  if (!ready || (isRefreshing && apiStatus.lastUpdatedAt === null)) {
+  if (isLoading) {
     return <TabSkeleton variant="settings" />;
   }
 
@@ -69,9 +97,9 @@ export default function SettingsScreen() {
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll}>
         {/* 1. Live Singapore Data Feeds Status */}
-        <View style={styles.card}>
+        <View ref={feedsRef} collapsable={false} style={styles.card}>
           <Text style={styles.cardTitle}>Live Public Data Feeds (Singapore)</Text>
           <Text style={styles.cardDesc}>
             Combines live Singapore transport & weather feeds with peak-hour demand models.
@@ -188,52 +216,81 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        {/* 2. Location & GPS */}
-        <View style={styles.card}>
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.cardTitle}>Use Live Phone GPS</Text>
-              <Text style={styles.cardDesc}>
-                Current source:{' '}
-                {locationSource === 'gps'
-                  ? 'Live Singapore GPS'
-                  : 'Singapore Center (GPS inactive)'}
-              </Text>
+        {/* 2. Location & GPS + Auto-Refresh */}
+        <View ref={gpsRefreshRef} collapsable={false} style={styles.gpsGroup}>
+          <View style={styles.card}>
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.cardTitle}>Use Live Phone GPS</Text>
+                <Text style={styles.cardDesc}>
+                  Current source:{' '}
+                  {locationSource === 'gps'
+                    ? 'Live Singapore GPS'
+                    : 'Singapore Center (GPS inactive)'}
+                </Text>
+              </View>
+              <Switch
+                value={settings.useLiveGps}
+                onValueChange={async (val) => {
+                  await updateSettings({ useLiveGps: val });
+                  if (val) await requestGpsLocation();
+                }}
+                trackColor={{ false: COLORS.border, true: COLORS.primaryDark }}
+                thumbColor={settings.useLiveGps ? COLORS.primary : COLORS.textMuted}
+              />
             </View>
-            <Switch
-              value={settings.useLiveGps}
-              onValueChange={async (val) => {
-                await updateSettings({ useLiveGps: val });
-                if (val) await requestGpsLocation();
-              }}
-              trackColor={{ false: COLORS.border, true: COLORS.primaryDark }}
-              thumbColor={settings.useLiveGps ? COLORS.primary : COLORS.textMuted}
-            />
+          </View>
+
+          {/* 3. Auto-Refresh Interval */}
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Auto-Refresh Interval</Text>
+            <Text style={styles.cardDesc}>
+              How often SurgePulse refreshes live taxi, weather, and MRT crowd feeds.
+            </Text>
+            <View style={styles.navRow}>
+              {[1, 3, 5].map((mins) => {
+                const active = settings.autoRefreshMinutes === mins;
+                return (
+                  <Pressable
+                    key={mins}
+                    onPress={() => updateSettings({ autoRefreshMinutes: mins })}
+                    style={[styles.navBtn, active && styles.navBtnActive]}
+                  >
+                    <Text style={[styles.navText, active && styles.navTextActive]}>
+                      Every {mins} min{mins > 1 ? 's' : ''}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
         </View>
 
-        {/* 3. Auto-Refresh Interval */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Auto-Refresh Interval</Text>
-          <Text style={styles.cardDesc}>
-            How often SurgePulse refreshes live taxi, weather, and MRT crowd feeds.
-          </Text>
-          <View style={styles.navRow}>
-            {[1, 3, 5].map((mins) => {
-              const active = settings.autoRefreshMinutes === mins;
-              return (
-                <Pressable
-                  key={mins}
-                  onPress={() => updateSettings({ autoRefreshMinutes: mins })}
-                  style={[styles.navBtn, active && styles.navBtnActive]}
-                >
-                  <Text style={[styles.navText, active && styles.navTextActive]}>
-                    Every {mins} min{mins > 1 ? 's' : ''}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+        {/* 4. Quick Intro & Tab Tour Replay */}
+        <View style={styles.guideRow}>
+          <Pressable
+            onPress={() => void handleReplayTabTours()}
+            style={({ pressed }) => [
+              styles.guideBtn,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Ionicons name="compass-outline" size={16} color={COLORS.primary} />
+            <Text style={[styles.guideBtnText, { color: COLORS.primary }]}>
+              Replay Tab Tours
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => void handleReplayAllGuides()}
+            style={({ pressed }) => [
+              styles.guideBtn,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Ionicons name="sparkles-outline" size={16} color={COLORS.accent} />
+            <Text style={styles.guideBtnText}>Replay Intro</Text>
+          </Pressable>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -393,5 +450,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+  },
+  gpsGroup: {
+    gap: 14,
+  },
+  guideRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  guideBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 14,
+    paddingVertical: 13,
+  },
+  guideBtnText: {
+    color: COLORS.accent,
+    fontSize: 12.5,
+    fontWeight: '700',
   },
 });

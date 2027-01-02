@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, LEVEL_META } from '../constants/theme';
+import { useSpotlightTarget } from '../hooks/useTabTour';
 import { navigateToSpot } from '../services/navigation';
 import { EnrichedHotspot, NavApp } from '../types/crowd';
 import { ScoreBadge } from './ScoreBadge';
@@ -13,6 +14,7 @@ interface HotspotCardProps {
   compact?: boolean;
   embedded?: boolean;
   rank?: number;
+  enableTourTargets?: boolean;
 }
 
 const TREND_CONFIG = {
@@ -29,9 +31,14 @@ export function HotspotCard({
   compact = false,
   embedded = false,
   rank,
+  enableTourTargets = false,
 }: HotspotCardProps) {
   const meta = LEVEL_META[hotspot.level];
   const trend = TREND_CONFIG[hotspot.trend];
+
+  const scoreRef = useSpotlightTarget('radar-score', { enabled: enableTourTargets });
+  const surgeRef = useSpotlightTarget('radar-surge', { enabled: enableTourTargets });
+  const fareRef = useSpotlightTarget('radar-fare', { enabled: enableTourTargets });
 
   const handlePrimaryNav = () => {
     navigateToSpot(hotspot.latitude, hotspot.longitude, hotspot.name, preferredNavApp);
@@ -64,7 +71,9 @@ export function HotspotCard({
               <Text style={styles.rankText}>#{rank}</Text>
             </View>
           )}
-          <ScoreBadge score={hotspot.score} level={hotspot.level} size={compact ? 'md' : 'md'} />
+          <View ref={scoreRef} collapsable={false}>
+            <ScoreBadge score={hotspot.score} level={hotspot.level} size={compact ? 'md' : 'md'} />
+          </View>
           <View style={styles.titleBlock}>
             <Text style={styles.name} numberOfLines={1}>
               {hotspot.name}
@@ -79,7 +88,7 @@ export function HotspotCard({
           </View>
         </View>
 
-        <View style={styles.rightHead}>
+        <View ref={surgeRef} collapsable={false} style={styles.rightHead}>
           <View style={[styles.surgePill, { backgroundColor: meta.softBg, borderColor: meta.color }]}>
             <Text style={[styles.surgeText, { color: meta.color }]}>
               {hotspot.estimatedSurge}
@@ -148,7 +157,7 @@ export function HotspotCard({
           </Text>
         </View>
 
-        <View style={styles.chip}>
+        <View ref={fareRef} collapsable={false} style={styles.chip}>
           <Ionicons name="cash-outline" size={12} color={COLORS.primary} />
           <Text style={[styles.chipText, { color: COLORS.text, fontWeight: '700' }]}>
             ~S${hotspot.estimatedFareSgd[0]}-S${hotspot.estimatedFareSgd[1]}

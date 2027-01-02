@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -11,7 +11,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { TabSkeleton } from '../../components/TabSkeleton';
 import { COLORS } from '../../constants/theme';
+import { TOUR_IDS } from '../../constants/tours';
 import { useCrowd } from '../../context/CrowdContext';
+import { useSpotlightTarget, useTabTour } from '../../hooks/useTabTour';
 import { haversineKm } from '../../services/crowdEngine';
 import { navigateToSpot } from '../../services/navigation';
 
@@ -68,11 +70,29 @@ export default function PredictorsScreen() {
 
   const [showAllIncidents, setShowAllIncidents] = useState(false);
   const [ready, setReady] = useState(false);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setReady(true), 120);
     return () => clearTimeout(timer);
   }, []);
+
+  const isLoading = !ready || (isRefreshing && apiStatus.lastUpdatedAt === null);
+
+  const rainRef = useSpotlightTarget('predictors-rain', {
+    scrollRef,
+    enabled: !isLoading,
+  });
+  const windowsRef = useSpotlightTarget('predictors-windows', {
+    scrollRef,
+    enabled: !isLoading,
+  });
+  const trafficRef = useSpotlightTarget('predictors-traffic', {
+    scrollRef,
+    enabled: !isLoading,
+  });
+
+  useTabTour(TOUR_IDS.predictors, !isLoading);
 
   const rainyAreas = useMemo(
     () =>
@@ -124,7 +144,7 @@ export default function PredictorsScreen() {
     }
   };
 
-  if (!ready || (isRefreshing && apiStatus.lastUpdatedAt === null)) {
+  if (isLoading) {
     return <TabSkeleton variant="predictors" />;
   }
 
@@ -140,6 +160,7 @@ export default function PredictorsScreen() {
       </View>
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.scroll}
         refreshControl={
           <RefreshControl
@@ -150,7 +171,7 @@ export default function PredictorsScreen() {
         }
       >
         {/* Section 1: Live NEA Rain Surge Zones */}
-        <View style={styles.section}>
+        <View ref={rainRef} collapsable={false} style={styles.section}>
           <View style={styles.sectionHead}>
             <View style={styles.sectionTitleRow}>
               <Ionicons name="rainy" size={18} color={COLORS.rain} />
@@ -220,7 +241,7 @@ export default function PredictorsScreen() {
         </View>
 
         {/* Section 2: Clock-Accurate Singapore Daily Crowd Windows */}
-        <View style={styles.section}>
+        <View ref={windowsRef} collapsable={false} style={styles.section}>
           <View style={styles.sectionHead}>
             <View style={styles.sectionTitleRow}>
               <Ionicons name="time" size={18} color={COLORS.high} />
@@ -328,7 +349,7 @@ export default function PredictorsScreen() {
         </View>
 
         {/* Section 3: Live LTA Traffic Incidents */}
-        <View style={styles.section}>
+        <View ref={trafficRef} collapsable={false} style={styles.section}>
           <View style={styles.sectionHead}>
             <View style={styles.sectionTitleRow}>
               <Ionicons name="warning" size={18} color={COLORS.surge} />

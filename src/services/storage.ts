@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS: DriverSettings = {
   autoRefreshMinutes: 3,
   useLiveGps: true,
   simulatedLocationId: 'orchard-ion',
+  hasCompletedOnboarding: false,
 };
 
 export async function loadDriverSettings(): Promise<DriverSettings> {

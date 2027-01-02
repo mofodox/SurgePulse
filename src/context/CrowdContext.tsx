@@ -49,6 +49,7 @@ interface CrowdContextValue {
   selectedHotspotId: string | null;
   setSelectedHotspotId: (id: string | null) => void;
   isRefreshing: boolean;
+  settingsLoaded: boolean;
   refreshData: () => Promise<void>;
   updateSettings: (partial: Partial<DriverSettings>) => Promise<void>;
   requestGpsLocation: () => Promise<void>;
@@ -279,6 +280,7 @@ export function CrowdProvider({ children }: { children: React.ReactNode }) {
       selectedHotspotId,
       setSelectedHotspotId,
       isRefreshing,
+      settingsLoaded,
       refreshData,
       updateSettings,
       requestGpsLocation,
@@ -295,6 +297,7 @@ export function CrowdProvider({ children }: { children: React.ReactNode }) {
       locationSource,
       selectedHotspotId,
       isRefreshing,
+      settingsLoaded,
       refreshData,
       updateSettings,
       requestGpsLocation,

@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, LEVEL_META } from '../constants/theme';
+import { useSpotlightTarget } from '../hooks/useTabTour';
 import { navigateToSpot } from '../services/navigation';
 import { EnrichedHotspot, NavApp } from '../types/crowd';
 import { HotspotCard } from './HotspotCard';
@@ -33,6 +34,11 @@ export function DraggableHotspotSheet({
 }: DraggableHotspotSheetProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [dragY] = useState(() => new Animated.Value(0));
+
+  const handleRef = useSpotlightTarget('radar-sheet-handle');
+  const collapsedScoreRef = useSpotlightTarget('radar-score', { enabled: isCollapsed });
+  const collapsedSurgeRef = useSpotlightTarget('radar-surge', { enabled: isCollapsed });
+  const collapsedFareRef = useSpotlightTarget('radar-fare', { enabled: isCollapsed });
 
   const snapBack = useCallback(() => {
     Animated.spring(dragY, {
@@ -104,7 +110,7 @@ export function DraggableHotspotSheet({
       ]}
     >
       {/* Drag Handle Bar (supports both drag up/down and tap to toggle) */}
-      <View style={styles.handleZone}>
+      <View ref={handleRef} collapsable={false} style={styles.handleZone}>
         <Pressable
           onPress={toggleCollapsed}
           style={styles.handlePressable}
@@ -133,7 +139,9 @@ export function DraggableHotspotSheet({
             onPress={toggleCollapsed}
             style={styles.summaryMain}
           >
-            <ScoreBadge score={hotspot.score} level={hotspot.level} size="sm" />
+            <View ref={collapsedScoreRef} collapsable={false}>
+              <ScoreBadge score={hotspot.score} level={hotspot.level} size="sm" />
+            </View>
             <View style={styles.summaryTextCol}>
               <Text style={styles.summaryName} numberOfLines={1}>
                 {hotspot.name}
@@ -162,6 +170,8 @@ export function DraggableHotspotSheet({
 
             <View style={styles.summaryRightCol}>
               <View
+                ref={collapsedSurgeRef}
+                collapsable={false}
                 style={[
                   styles.summarySurgePill,
                   { backgroundColor: meta.softBg, borderColor: meta.color },
@@ -171,9 +181,11 @@ export function DraggableHotspotSheet({
                   {hotspot.estimatedSurge}
                 </Text>
               </View>
-              <Text style={styles.summaryFare}>
-                ~S${hotspot.estimatedFareSgd[0]}-S${hotspot.estimatedFareSgd[1]}
-              </Text>
+              <View ref={collapsedFareRef} collapsable={false}>
+                <Text style={styles.summaryFare}>
+                  ~S${hotspot.estimatedFareSgd[0]}-S${hotspot.estimatedFareSgd[1]}
+                </Text>
+              </View>
             </View>
           </Pressable>
 
@@ -196,6 +208,7 @@ export function DraggableHotspotSheet({
             preferredNavApp={preferredNavApp}
             compact
             embedded
+            enableTourTargets={!isCollapsed}
           />
         </View>
       )}
