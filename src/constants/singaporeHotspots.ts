@@ -1080,11 +1080,9 @@ const SG_DAILY_WINDOWS: RecurringWindowTemplate[] = [
 
 function formatSgtMinutes(totalMins: number): string {
   const normalized = ((totalMins % 1440) + 1440) % 1440;
-  const h24 = Math.floor(normalized / 60);
-  const m = normalized % 60;
-  const suffix = h24 >= 12 ? 'PM' : 'AM';
-  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-  return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+  const h24 = String(Math.floor(normalized / 60)).padStart(2, '0');
+  const m = String(normalized % 60).padStart(2, '0');
+  return `${h24}:${m}`;
 }
 
 /**

@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { TabSkeleton } from '../../components/TabSkeleton';
 import { COLORS } from '../../constants/theme';
 import { useCrowd } from '../../context/CrowdContext';
+import { formatLastUpdated } from '../../services/crowdEngine';
 
 export default function SettingsScreen() {
   const {
@@ -78,7 +79,12 @@ export default function SettingsScreen() {
 
           <View style={styles.modeBadge}>
             <View style={styles.modeDot} />
-            <Text style={styles.modeBadgeText}>Hybrid Live + Smart AI</Text>
+            <Text style={styles.modeBadgeText}>
+              Hybrid Live + Smart AI •{' '}
+              {isRefreshing
+                ? 'Syncing...'
+                : `Updated ${formatLastUpdated(apiStatus.lastUpdatedAt)}`}
+            </Text>
           </View>
 
           <View style={styles.feedList}>
@@ -135,7 +141,7 @@ export default function SettingsScreen() {
                 <Text style={styles.feedName}>LTA DataMall MRT Crowd Density</Text>
                 <Text style={styles.feedSub}>
                   {apiStatus.ltaApi === 'closed'
-                    ? 'MRT off-hours — live crowd resumes ~5:30 AM'
+                    ? 'MRT off-hours — live crowd resumes ~05:30'
                     : 'Real-time MRT station crowd across 6 lines'}
                 </Text>
               </View>

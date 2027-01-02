@@ -133,10 +133,12 @@ export async function fetchSingaporeWeather(): Promise<WeatherApiResult> {
       const start = new Date(latest.valid_period.start).toLocaleTimeString('en-SG', {
         hour: '2-digit',
         minute: '2-digit',
+        hour12: false,
       });
       const end = new Date(latest.valid_period.end).toLocaleTimeString('en-SG', {
         hour: '2-digit',
         minute: '2-digit',
+        hour12: false,
       });
       validPeriod = `${start} – ${end}`;
     }

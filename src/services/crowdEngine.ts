@@ -27,6 +27,18 @@ export function estimateDriveMinutes(distanceKm: number): number {
   return Math.max(2, Math.round((distanceKm / 28) * 60));
 }
 
+export function formatLastUpdated(
+  timestampMs: number | null,
+  includeSeconds = false
+): string {
+  if (!timestampMs) return 'Syncing...';
+  const sgt = new Date(timestampMs + 8 * 60 * 60_000);
+  const hours = String(sgt.getUTCHours()).padStart(2, '0');
+  const mins = String(sgt.getUTCMinutes()).padStart(2, '0');
+  const secs = String(sgt.getUTCSeconds()).padStart(2, '0');
+  return includeSeconds ? `${hours}:${mins}:${secs}` : `${hours}:${mins}`;
+}
+
 export function scoreToLevel(score: number): CrowdLevel {
   if (score >= 82) return 'surge';
   if (score >= 65) return 'high';

@@ -14,6 +14,7 @@ import { DraggableHotspotSheet } from '../../components/DraggableHotspotSheet';
 import { HotspotMap } from '../../components/HotspotMap';
 import { COLORS, LEVEL_META } from '../../constants/theme';
 import { useCrowd } from '../../context/CrowdContext';
+import { formatLastUpdated } from '../../services/crowdEngine';
 import logoSource from '../../../assets/logo-gradient-compressed.png';
 
 export default function RadarMapScreen() {
@@ -21,7 +22,6 @@ export default function RadarMapScreen() {
     hotspots,
     taxis,
     userLocation,
-    locationSource,
     selectedHotspotId,
     setSelectedHotspotId,
     apiStatus,
@@ -94,8 +94,10 @@ export default function RadarMapScreen() {
               </View>
             </View>
             <Text style={styles.subText} numberOfLines={1}>
-              {surgeCount} surge zones • {rainCount} rainy spots •{' '}
-              {locationSource === 'gps' ? 'Live GPS' : 'SG Center'}
+              {surgeCount} surge • {rainCount} rainy •{' '}
+              {isRefreshing
+                ? 'Syncing...'
+                : `Updated ${formatLastUpdated(apiStatus.lastUpdatedAt)}`}
             </Text>
           </View>
         </View>
