@@ -164,6 +164,43 @@ export function HotspotCard({
           </Text>
         </View>
 
+        <View
+          style={[
+            styles.chip,
+            hotspot.estimatedWaitTier === 'fast' && {
+              backgroundColor: 'rgba(16, 185, 129, 0.14)',
+              borderColor: 'rgba(16, 185, 129, 0.38)',
+            },
+          ]}
+        >
+          <Ionicons
+            name="time-outline"
+            size={12}
+            color={
+              hotspot.estimatedWaitTier === 'fast'
+                ? COLORS.primary
+                : hotspot.estimatedWaitTier === 'moderate'
+                  ? COLORS.moderate
+                  : COLORS.textSecondary
+            }
+          />
+          <Text
+            style={[
+              styles.chipText,
+              hotspot.estimatedWaitTier === 'fast' && {
+                color: COLORS.primary,
+                fontWeight: '700',
+              },
+              hotspot.estimatedWaitTier === 'moderate' && {
+                color: COLORS.moderate,
+                fontWeight: '700',
+              },
+            ]}
+          >
+            {hotspot.estimatedWaitLabel} wait
+          </Text>
+        </View>
+
         {hotspot.mrtCrowdLevel && (
           <View style={styles.chip}>
             <Ionicons name="train-outline" size={12} color={COLORS.accent} />

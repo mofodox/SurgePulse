@@ -85,6 +85,76 @@ export function computeEstimatedFareRange(
   };
 }
 
+/**
+ * Estimates PHV driver waiting time for the next job ping based on:
+ * 1. Composite demand score (12..99)
+ * 2. Live nearby empty vehicle competition (Data.gov.sg empty taxis within 1.5km)
+ * 3. Live rain urgency (rain speeds up rider bookings)
+ */
+export function computeEstimatedJobWait(
+  score: number,
+  nearbyTaxis: number,
+  isRainy: boolean,
+  isHeavyRain: boolean
+): { estimatedWaitLabel: string; estimatedWaitTier: 'fast' | 'moderate' | 'slow' } {
+  // Base expected wait minutes from demand score
+  let minWait = 12;
+  let maxWait = 20;
+
+  if (score >= 90) {
+    minWait = 1;
+    maxWait = 2;
+  } else if (score >= 82) {
+    minWait = 1;
+    maxWait = 3;
+  } else if (score >= 70) {
+    minWait = 3;
+    maxWait = 6;
+  } else if (score >= 58) {
+    minWait = 5;
+    maxWait = 9;
+  } else if (score >= 45) {
+    minWait = 8;
+    maxWait = 13;
+  } else {
+    minWait = 13;
+    maxWait = 22;
+  }
+
+  // Competition penalty when many empty vehicles are already staged nearby
+  if (nearbyTaxis >= 120) {
+    minWait += 3;
+    maxWait += 5;
+  } else if (nearbyTaxis >= 50) {
+    minWait += 2;
+    maxWait += 3;
+  } else if (nearbyTaxis >= 25) {
+    minWait += 1;
+    maxWait += 2;
+  } else if (nearbyTaxis <= 8 && score >= 60) {
+    // Low supply in a busy zone = near-instant match
+    minWait = Math.max(1, minWait - 1);
+    maxWait = Math.max(2, maxWait - 1);
+  }
+
+  // Rain urgency trims wait times
+  if (isHeavyRain) {
+    minWait = Math.max(1, Math.round(minWait * 0.7));
+    maxWait = Math.max(minWait + 1, Math.round(maxWait * 0.72));
+  } else if (isRainy) {
+    minWait = Math.max(1, Math.round(minWait * 0.85));
+    maxWait = Math.max(minWait + 1, Math.round(maxWait * 0.85));
+  }
+
+  const estimatedWaitTier: 'fast' | 'moderate' | 'slow' =
+    maxWait <= 5 ? 'fast' : maxWait <= 11 ? 'moderate' : 'slow';
+
+  const estimatedWaitLabel =
+    minWait >= 15 ? '~15+ min' : `~${minWait}–${maxWait} min`;
+
+  return { estimatedWaitLabel, estimatedWaitTier };
+}
+
 interface ComputeParams {
   hotspots: HotspotBase[];
   userLocation: Coordinates;
@@ -236,6 +306,12 @@ export function computeEnrichedHotspots(params: ComputeParams): EnrichedHotspot[
         score,
         hour
       );
+      const { estimatedWaitLabel, estimatedWaitTier } = computeEstimatedJobWait(
+        score,
+        nearbyTaxis,
+        isRainy,
+        isHeavyRain
+      );
 
       return {
         ...spot,
@@ -244,6 +320,8 @@ export function computeEnrichedHotspots(params: ComputeParams): EnrichedHotspot[
         trend,
         estimatedSurge: scoreToSurgeLabel(score),
         estimatedFareSgd,
+        estimatedWaitLabel,
+        estimatedWaitTier,
         isLateNightRate,
         nearbyTaxis,
         supplyStatus,

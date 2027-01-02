@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -68,9 +68,9 @@ export default function PredictorsScreen() {
     refreshData,
   } = useCrowd();
 
+  const [showAllWindows, setShowAllWindows] = useState(false);
   const [showAllIncidents, setShowAllIncidents] = useState(false);
   const [ready, setReady] = useState(false);
-  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setReady(true), 120);
@@ -80,15 +80,12 @@ export default function PredictorsScreen() {
   const isLoading = !ready || (isRefreshing && apiStatus.lastUpdatedAt === null);
 
   const rainRef = useSpotlightTarget('predictors-rain', {
-    scrollRef,
     enabled: !isLoading,
   });
   const windowsRef = useSpotlightTarget('predictors-windows', {
-    scrollRef,
     enabled: !isLoading,
   });
   const trafficRef = useSpotlightTarget('predictors-traffic', {
-    scrollRef,
     enabled: !isLoading,
   });
 
@@ -160,7 +157,6 @@ export default function PredictorsScreen() {
       </View>
 
       <ScrollView
-        ref={scrollRef}
         contentContainerStyle={styles.scroll}
         refreshControl={
           <RefreshControl
@@ -171,8 +167,8 @@ export default function PredictorsScreen() {
         }
       >
         {/* Section 1: Live NEA Rain Surge Zones */}
-        <View ref={rainRef} collapsable={false} style={styles.section}>
-          <View style={styles.sectionHead}>
+        <View style={styles.section}>
+          <View ref={rainRef} collapsable={false} style={styles.sectionHead}>
             <View style={styles.sectionTitleRow}>
               <Ionicons name="rainy" size={18} color={COLORS.rain} />
               <Text style={styles.sectionTitle}>NEA 2-Hr Rain Surge Zones</Text>
@@ -241,8 +237,8 @@ export default function PredictorsScreen() {
         </View>
 
         {/* Section 2: Clock-Accurate Singapore Daily Crowd Windows */}
-        <View ref={windowsRef} collapsable={false} style={styles.section}>
-          <View style={styles.sectionHead}>
+        <View style={styles.section}>
+          <View ref={windowsRef} collapsable={false} style={styles.sectionHead}>
             <View style={styles.sectionTitleRow}>
               <Ionicons name="time" size={18} color={COLORS.high} />
               <Text style={styles.sectionTitle}>SG Daily Crowd Windows</Text>
@@ -259,7 +255,7 @@ export default function PredictorsScreen() {
             </View>
           ) : (
             <View style={styles.cardStack}>
-              {events.map((evt) => {
+              {(showAllWindows ? events : events.slice(0, 2)).map((evt) => {
                 const spot = hotspotById[evt.hotspotId];
                 return (
                   <View
@@ -344,13 +340,36 @@ export default function PredictorsScreen() {
                   </View>
                 );
               })}
+
+              {events.length > 2 && (
+                <Pressable
+                  onPress={() => setShowAllWindows((prev) => !prev)}
+                  style={({ pressed }) => [
+                    styles.expandBtn,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <Text style={styles.expandBtnText}>
+                    {showAllWindows
+                      ? 'Show fewer crowd windows'
+                      : `Show ${events.length - 2} more crowd window${
+                          events.length - 2 > 1 ? 's' : ''
+                        }`}
+                  </Text>
+                  <Ionicons
+                    name={showAllWindows ? 'chevron-up' : 'chevron-down'}
+                    size={15}
+                    color={COLORS.accent}
+                  />
+                </Pressable>
+              )}
             </View>
           )}
         </View>
 
         {/* Section 3: Live LTA Traffic Incidents */}
-        <View ref={trafficRef} collapsable={false} style={styles.section}>
-          <View style={styles.sectionHead}>
+        <View style={styles.section}>
+          <View ref={trafficRef} collapsable={false} style={styles.sectionHead}>
             <View style={styles.sectionTitleRow}>
               <Ionicons name="warning" size={18} color={COLORS.surge} />
               <Text style={styles.sectionTitle}>Live LTA Traffic Incidents</Text>

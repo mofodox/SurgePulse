@@ -155,6 +155,18 @@ export function DraggableHotspotSheet({
                   {hotspot.nearbyTaxis} taxis
                 </Text>
                 <Text style={styles.summaryDot}>•</Text>
+                <Text
+                  style={[
+                    styles.summarySub,
+                    hotspot.estimatedWaitTier === 'fast' && {
+                      color: COLORS.primary,
+                      fontWeight: '700',
+                    },
+                  ]}
+                >
+                  {hotspot.estimatedWaitLabel} wait
+                </Text>
+                <Text style={styles.summaryDot}>•</Text>
                 <Ionicons name={trend.icon} size={12} color={trend.color} />
                 <Text style={[styles.summaryTrend, { color: trend.color }]}>
                   {trend.label}
