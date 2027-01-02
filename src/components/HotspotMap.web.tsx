@@ -13,6 +13,7 @@ export interface HotspotMapProps {
   userLocation: Coordinates;
   selectedHotspotId: string | null;
   onSelectHotspot: (id: string) => void;
+  onMapInteract?: () => void;
   showTaxis: boolean;
 }
 
@@ -128,6 +129,7 @@ export function HotspotMap({
   userLocation,
   selectedHotspotId,
   onSelectHotspot,
+  onMapInteract,
   showTaxis,
 }: HotspotMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -139,6 +141,7 @@ export function HotspotMap({
   const driverLayerRef = useRef<LeafletNS.LayerGroup | null>(null);
   const markerLayerRef = useRef<LeafletNS.LayerGroup | null>(null);
   const onSelectRef = useRef(onSelectHotspot);
+  const onMapInteractRef = useRef(onMapInteract);
   const didInitialFocusRef = useRef(false);
   const [mapReady, setMapReady] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(SG_INITIAL_ZOOM);
@@ -146,6 +149,10 @@ export function HotspotMap({
   useEffect(() => {
     onSelectRef.current = onSelectHotspot;
   }, [onSelectHotspot]);
+
+  useEffect(() => {
+    onMapInteractRef.current = onMapInteract;
+  }, [onMapInteract]);
 
   // Initialize Leaflet map once on client
   useEffect(() => {
@@ -195,6 +202,9 @@ export function HotspotMap({
       mapRef.current = map;
       map.on('zoomend', () => {
         setZoomLevel(map.getZoom());
+      });
+      map.on('dragstart', () => {
+        onMapInteractRef.current?.();
       });
       setMapReady(true);
 
@@ -333,11 +343,18 @@ export function HotspotMap({
       html: '<div class="sp-driver-dot"><div class="sp-driver-dot-inner"></div></div>',
     });
 
-    L.marker([userLocation.latitude, userLocation.longitude], {
+    const driverMarker = L.marker([userLocation.latitude, userLocation.longitude], {
       icon: driverIcon,
-      interactive: false,
+      interactive: true,
       zIndexOffset: 800,
-    }).addTo(driverLayer);
+    });
+    driverMarker.on('click', () => {
+      onMapInteractRef.current?.();
+      mapRef.current?.flyTo([userLocation.latitude, userLocation.longitude], 14, {
+        duration: 0.5,
+      });
+    });
+    driverMarker.addTo(driverLayer);
   }, [mapReady, userLocation]);
 
   // Smoothly pan to selected hotspot when user selects a different spot
@@ -369,10 +386,12 @@ export function HotspotMap({
   };
 
   const handleRecenterIsland = () => {
+    onMapInteractRef.current?.();
     mapRef.current?.flyTo(SG_INITIAL_CENTER, 11, { duration: 0.55 });
   };
 
   const handleFocusDriver = () => {
+    onMapInteractRef.current?.();
     mapRef.current?.flyTo([userLocation.latitude, userLocation.longitude], 14, {
       duration: 0.55,
     });

@@ -33,6 +33,20 @@ export default function RadarMapScreen() {
   } = useCrowd();
 
   const [showTaxis, setShowTaxis] = useState(true);
+  const [isSheetHidden, setIsSheetHidden] = useState(false);
+  const [prevSelectedId, setPrevSelectedId] = useState(selectedHotspotId);
+
+  if (selectedHotspotId !== prevSelectedId) {
+    setPrevSelectedId(selectedHotspotId);
+    if (isSheetHidden) {
+      setIsSheetHidden(false);
+    }
+  }
+
+  const handleSelectHotspot = (id: string) => {
+    setSelectedHotspotId(id);
+    setIsSheetHidden(false);
+  };
 
   const topSpotsRef = useSpotlightTarget('radar-top-spots');
   const taxiToggleRef = useSpotlightTarget('radar-taxi-toggle');
@@ -153,11 +167,11 @@ export default function RadarMapScreen() {
         >
           {hotspots.slice(0, 7).map((spot, idx) => {
             const meta = LEVEL_META[spot.level];
-            const active = spot.id === selectedHotspot?.id;
+            const active = !isSheetHidden && spot.id === selectedHotspot?.id;
             return (
               <Pressable
                 key={spot.id}
-                onPress={() => setSelectedHotspotId(spot.id)}
+                onPress={() => handleSelectHotspot(spot.id)}
                 style={[
                   styles.quickChip,
                   active && {
@@ -187,8 +201,9 @@ export default function RadarMapScreen() {
           hotspots={hotspots}
           taxis={taxis}
           userLocation={userLocation}
-          selectedHotspotId={selectedHotspot?.id ?? null}
-          onSelectHotspot={setSelectedHotspotId}
+          selectedHotspotId={isSheetHidden ? null : (selectedHotspot?.id ?? null)}
+          onSelectHotspot={handleSelectHotspot}
+          onMapInteract={() => setIsSheetHidden(true)}
           showTaxis={showTaxis}
         />
 
@@ -219,8 +234,8 @@ export default function RadarMapScreen() {
           )}
         </View>
 
-        {/* Draggable Bottom Sheet (Expanded Details ↔ Hidden Summary Bar) */}
-        {selectedHotspot && (
+        {/* Draggable Bottom Sheet (Hidden on map interaction, unhides when tapping a hotspot) */}
+        {!isSheetHidden && selectedHotspot && (
           <DraggableHotspotSheet
             hotspot={selectedHotspot}
             preferredNavApp={settings.preferredNavApp}

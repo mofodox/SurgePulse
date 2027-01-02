@@ -33,6 +33,7 @@ export interface HotspotMapProps {
   userLocation: Coordinates;
   selectedHotspotId: string | null;
   onSelectHotspot: (id: string) => void;
+  onMapInteract?: () => void;
   showTaxis: boolean;
 }
 
@@ -253,13 +254,26 @@ const LEAFLET_HTML = `<!DOCTYPE html>
             iconAnchor: [0, 0],
             html: '<div class="sp-driver-dot"><div class="sp-driver-dot-inner"></div></div>'
           });
-          L.marker([data.userLocation[0], data.userLocation[1]], {
+          var dm = L.marker([data.userLocation[0], data.userLocation[1]], {
             icon: driverIcon,
-            interactive: false,
+            interactive: true,
             zIndexOffset: 800
-          }).addTo(driverLayer);
+          });
+          dm.on('click', function () {
+            map.flyTo([data.userLocation[0], data.userLocation[1]], 14, { duration: 0.5 });
+            if (window.ReactNativeWebView) {
+              window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'mapInteract' }));
+            }
+          });
+          dm.addTo(driverLayer);
         }
       };
+
+      map.on('dragstart', function () {
+        if (window.ReactNativeWebView) {
+          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'mapInteract' }));
+        }
+      });
 
       map.on('zoomend', function () {
         if (lastData) {
@@ -291,6 +305,7 @@ export function HotspotMap({
   userLocation,
   selectedHotspotId,
   onSelectHotspot,
+  onMapInteract,
   showTaxis,
 }: HotspotMapProps) {
   const webViewRef = useRef<WebViewHandle | null>(null);
@@ -368,6 +383,8 @@ export function HotspotMap({
         setMapReady(true);
       } else if (msg.type === 'select' && msg.id) {
         onSelectHotspot(msg.id);
+      } else if (msg.type === 'mapInteract') {
+        onMapInteract?.();
       }
     } catch {
       // Ignore malformed messages
@@ -383,12 +400,14 @@ export function HotspotMap({
   };
 
   const handleFocusDriver = () => {
+    onMapInteract?.();
     webViewRef.current?.injectJavaScript(
       `window.__spFocusDriver && window.__spFocusDriver(${userLocation.latitude}, ${userLocation.longitude}); true;`
     );
   };
 
   const handleRecenterIsland = () => {
+    onMapInteract?.();
     webViewRef.current?.injectJavaScript('window.__spRecenter && window.__spRecenter(); true;');
   };
 
