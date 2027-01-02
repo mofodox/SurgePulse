@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,6 +14,7 @@ import { DraggableHotspotSheet } from '../../components/DraggableHotspotSheet';
 import { HotspotMap } from '../../components/HotspotMap';
 import { COLORS, LEVEL_META } from '../../constants/theme';
 import { useCrowd } from '../../context/CrowdContext';
+import logoSource from '../../../assets/logo-gradient-compressed.png';
 
 export default function RadarMapScreen() {
   const {
@@ -50,42 +52,52 @@ export default function RadarMapScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       {/* Top Cockpit Header */}
       <View style={styles.header}>
-        <View style={styles.brandCol}>
-          <View style={styles.titleRow}>
-            <Text style={styles.appTitle}>
-              Surge<Text style={styles.appTitleAccent}>Pulse</Text>
-            </Text>
-            <View
-              style={[
-                styles.liveBadge,
-                {
-                  backgroundColor: isAnyLive
-                    ? 'rgba(16, 185, 129, 0.16)'
-                    : 'rgba(250, 204, 21, 0.16)',
-                  borderColor: isAnyLive ? COLORS.primary : COLORS.moderate,
-                },
-              ]}
-            >
+        <View style={styles.brandRow}>
+          <View style={styles.logoBadge}>
+            <Image
+              source={logoSource}
+              style={styles.logoImage}
+              resizeMode="contain"
+              accessibilityLabel="SurgePulse logo"
+            />
+          </View>
+          <View style={styles.brandCol}>
+            <View style={styles.titleRow}>
+              <Text style={styles.appTitle}>
+                Surge<Text style={styles.appTitleAccent}>Pulse</Text>
+              </Text>
               <View
                 style={[
-                  styles.liveDot,
-                  { backgroundColor: isAnyLive ? COLORS.primary : COLORS.moderate },
-                ]}
-              />
-              <Text
-                style={[
-                  styles.liveText,
-                  { color: isAnyLive ? COLORS.primary : COLORS.moderate },
+                  styles.liveBadge,
+                  {
+                    backgroundColor: isAnyLive
+                      ? 'rgba(16, 185, 129, 0.16)'
+                      : 'rgba(250, 204, 21, 0.16)',
+                    borderColor: isAnyLive ? COLORS.primary : COLORS.moderate,
+                  },
                 ]}
               >
-                {isAnyLive ? 'LIVE SG' : 'DEMO'}
-              </Text>
+                <View
+                  style={[
+                    styles.liveDot,
+                    { backgroundColor: isAnyLive ? COLORS.primary : COLORS.moderate },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.liveText,
+                    { color: isAnyLive ? COLORS.primary : COLORS.moderate },
+                  ]}
+                >
+                  {isAnyLive ? 'LIVE SG' : 'DEMO'}
+                </Text>
+              </View>
             </View>
+            <Text style={styles.subText} numberOfLines={1}>
+              {surgeCount} surge zones • {rainCount} rainy spots •{' '}
+              {locationSource === 'gps' ? 'Live GPS' : 'SG Center'}
+            </Text>
           </View>
-          <Text style={styles.subText}>
-            {surgeCount} surge zones • {rainCount} rainy spots •{' '}
-            {locationSource === 'gps' ? 'Live GPS' : 'SG Center'}
-          </Text>
         </View>
 
         <View style={styles.headerActions}>
@@ -221,6 +233,29 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.borderSubtle,
+  },
+  brandRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginRight: 8,
+  },
+  logoBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: 'rgba(16, 185, 129, 0.10)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.28)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    flexShrink: 0,
+  },
+  logoImage: {
+    width: 48,
+    height: 48,
   },
   brandCol: {
     flex: 1,

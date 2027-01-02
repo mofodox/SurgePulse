@@ -33,7 +33,8 @@ export default function TabsLayout() {
           <Tabs.Screen
             name="index"
             options={{
-              title: 'Radar Map',
+              title: 'SurgePulse — Radar Map',
+              tabBarLabel: 'Radar Map',
               tabBarIcon: ({ color, size }) => (
                 <Ionicons
                   name="map"
@@ -46,7 +47,8 @@ export default function TabsLayout() {
           <Tabs.Screen
             name="hotspots"
             options={{
-              title: 'Hotspots',
+              title: 'SurgePulse — Hotspots',
+              tabBarLabel: 'Hotspots',
               tabBarIcon: ({ color, size }) => (
                 <Ionicons
                   name="flame"
@@ -59,7 +61,8 @@ export default function TabsLayout() {
           <Tabs.Screen
             name="predictors"
             options={{
-              title: 'Predictors',
+              title: 'SurgePulse — Predictors',
+              tabBarLabel: 'Predictors',
               tabBarIcon: ({ color, size }) => (
                 <Ionicons
                   name="thunderstorm"
@@ -72,7 +75,8 @@ export default function TabsLayout() {
           <Tabs.Screen
             name="settings"
             options={{
-              title: 'Sources',
+              title: 'SurgePulse — Sources',
+              tabBarLabel: 'Sources',
               tabBarIcon: ({ color, size }) => (
                 <Ionicons
                   name="options"

@@ -17,7 +17,17 @@ export default function RootHtml({ children }: { children: React.ReactNode }) {
           name="viewport"
           content="width=device-width, initial-scale=1, shrink-to-fit=no"
         />
+        <title>SurgePulse — Live SG PHV Crowd & Surge Radar</title>
+        <meta
+          name="description"
+          content="Real-time Singapore PHV crowd radar, live empty taxi supply, NEA rain surge alerts, and LTA MRT & traffic intelligence."
+        />
         <meta name="theme-color" content="#090D16" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+        <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+        <link rel="shortcut icon" href="/favicon.ico" />
+        <link rel="manifest" href="/site.webmanifest" />
         <ScrollViewStyleReset />
         <style
           dangerouslySetInnerHTML={{
